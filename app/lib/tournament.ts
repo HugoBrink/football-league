@@ -213,6 +213,178 @@ export async function detectCupMatchesForGame(
     return result;
 }
 
+type BracketMatchForPairing = {
+    round: number;
+    position: number;
+    winner_id: bigint | null;
+    game_id: number | null;
+    walkover: boolean;
+    created_at: Date;
+};
+
+export function getCupPairingStart(
+    match: { round: number; position: number },
+    allMatches: BracketMatchForPairing[],
+    gameDateById: Map<number, Date>,
+    tournamentStart: Date,
+): Date {
+    if (match.round <= 1) {
+        return tournamentStart;
+    }
+
+    const prevRound = match.round - 1;
+    const feederPositions = [2 * match.position - 1, 2 * match.position];
+    const dates: Date[] = [];
+
+    for (const position of feederPositions) {
+        const feeder = allMatches.find(m => m.round === prevRound && m.position === position);
+        if (!feeder?.winner_id) continue;
+        if (feeder.game_id != null) {
+            const gameDate = gameDateById.get(feeder.game_id);
+            if (gameDate) dates.push(gameDate);
+        } else {
+            dates.push(feeder.created_at);
+        }
+    }
+
+    if (dates.length === 0) return tournamentStart;
+    return new Date(Math.max(...dates.map(d => d.getTime())));
+}
+
+type GameRoster = {
+    date: Date;
+    brancos_players: unknown;
+    pretos_players: unknown;
+    brancos_captain: string | null;
+    pretos_captain: string | null;
+};
+
+export function countConsecutiveSameTeamGames(
+    games: GameRoster[],
+    playerId: string,
+    opponentId: string,
+    pairingStart: Date,
+): number {
+    let consecutiveSameTeam = 0;
+
+    for (let i = games.length - 1; i >= 0; i--) {
+        const game = games[i];
+        if (game.date < pairingStart) continue;
+
+        const brancosSet = new Set([
+            ...(game.brancos_players as unknown[]).map(String),
+            ...(game.brancos_captain ? [String(game.brancos_captain)] : []),
+        ]);
+        const pretosSet = new Set([
+            ...(game.pretos_players as unknown[]).map(String),
+            ...(game.pretos_captain ? [String(game.pretos_captain)] : []),
+        ]);
+
+        const allGamePlayers = new Set([...brancosSet, ...pretosSet]);
+        const playerPresent = allGamePlayers.has(playerId);
+        const opponentPresent = allGamePlayers.has(opponentId);
+
+        if (!playerPresent || !opponentPresent) continue;
+
+        const playerInBrancos = brancosSet.has(playerId);
+        const opponentInBrancos = brancosSet.has(opponentId);
+        if (playerInBrancos === opponentInBrancos) {
+            consecutiveSameTeam++;
+        } else {
+            break;
+        }
+    }
+
+    return consecutiveSameTeam;
+}
+
+async function undoWinnerAdvancement(
+    season: number,
+    leagueId: number,
+    winnerId: bigint,
+    fromRound: number,
+    fromPosition: number,
+) {
+    const nextRound = fromRound + 1;
+    const nextPosition = Math.ceil(fromPosition / 2);
+
+    const existingNext = await prisma.tournament_mocamfe.findFirst({
+        where: { season, league_id: leagueId, round: nextRound, position: nextPosition },
+    });
+
+    if (!existingNext || existingNext.winner_id != null) return;
+
+    if (existingNext.player_id === winnerId && existingNext.opponent_id == null) {
+        await prisma.tournament_mocamfe.delete({ where: { id: existingNext.id } });
+        return;
+    }
+
+    if (existingNext.opponent_id === winnerId) {
+        await prisma.tournament_mocamfe.update({
+            where: { id: existingNext.id },
+            data: { opponent_id: null },
+        });
+        return;
+    }
+
+    if (existingNext.player_id === winnerId && existingNext.opponent_id != null) {
+        await prisma.tournament_mocamfe.update({
+            where: { id: existingNext.id },
+            data: { player_id: existingNext.opponent_id, opponent_id: null },
+        });
+    }
+}
+
+export async function revertCupDecisionsFromGame(gameId: number, season: number, leagueId: number) {
+    const decided = await prisma.tournament_mocamfe.findMany({
+        where: { game_id: gameId, season, league_id: leagueId },
+        orderBy: { round: 'desc' },
+    });
+
+    for (const match of decided) {
+        if (!match.winner_id) continue;
+        await undoWinnerAdvancement(season, leagueId, match.winner_id, match.round, match.position);
+        await prisma.tournament_mocamfe.update({
+            where: { id: match.id },
+            data: { winner_id: null, game_id: null },
+        });
+    }
+}
+
+async function advanceWinnerToNextRound(
+    season: number,
+    leagueId: number,
+    match: { round: number; position: number },
+    winnerId: bigint,
+) {
+    const nextRound = match.round + 1;
+    const nextPosition = Math.ceil(match.position / 2);
+
+    const existingNext = await prisma.tournament_mocamfe.findFirst({
+        where: { season, league_id: leagueId, round: nextRound, position: nextPosition },
+    });
+
+    if (!existingNext) {
+        await prisma.tournament_mocamfe.create({
+            data: {
+                season,
+                league_id: leagueId,
+                round: nextRound,
+                position: nextPosition,
+                player_id: winnerId,
+                opponent_id: null,
+                winner_id: null,
+                game_id: null,
+            },
+        });
+    } else if (!existingNext.opponent_id) {
+        await prisma.tournament_mocamfe.update({
+            where: { id: existingNext.id },
+            data: { opponent_id: winnerId },
+        });
+    }
+}
+
 export async function updateMatchFromGame(gameId: number, season: number, leagueId: number) {
     const game = await prisma.games.findUnique({ where: { id: gameId } });
     if (!game) return null;
@@ -246,35 +418,19 @@ export async function updateMatchFromGame(gameId: number, season: number, league
         if (playerInBrancos === opponentInBrancos) continue;
 
         if (game.brancos_score == null || game.pretos_score == null) continue;
+        if (game.brancos_score === game.pretos_score) continue;
 
-        const winnerId = game.brancos_score > game.pretos_score
-            ? (playerInBrancos ? match.player_id : match.opponent_id)
-            : (playerInBrancos ? match.opponent_id : match.player_id);
+        const brancosWon = game.brancos_score > game.pretos_score;
+        const winnerId: bigint = brancosWon
+            ? (playerInBrancos ? match.player_id : match.opponent_id!)
+            : (playerInBrancos ? match.opponent_id! : match.player_id);
 
-        if (winnerId) {
-            await prisma.tournament_mocamfe.update({
-                where: { id: match.id },
-                data: { winner_id: winnerId, game_id: game.id }
-            });
+        await prisma.tournament_mocamfe.update({
+            where: { id: match.id },
+            data: { winner_id: winnerId, game_id: game.id },
+        });
 
-            const nextRound = match.round + 1;
-            const nextPosition = Math.ceil(match.position / 2);
-
-            const existingNext = await prisma.tournament_mocamfe.findFirst({
-                where: { season, league_id: leagueId, round: nextRound, position: nextPosition }
-            });
-
-            if (!existingNext) {
-                await prisma.tournament_mocamfe.create({
-                    data: { season, league_id: leagueId, round: nextRound, position: nextPosition, player_id: winnerId, opponent_id: null, winner_id: null, game_id: null }
-                });
-            } else if (!existingNext.opponent_id) {
-                await prisma.tournament_mocamfe.update({
-                    where: { id: existingNext.id },
-                    data: { opponent_id: winnerId }
-                });
-            }
-        }
+        await advanceWinnerToNextRound(season, leagueId, match, winnerId);
     }
 }
 
@@ -294,17 +450,44 @@ export async function computeCupNotifications(season: number, leagueId: number) 
         orderBy: { created_at: 'asc' },
         select: { created_at: true },
     });
-    const tournamentStart = firstR1?.created_at;
+    const tournamentStart = firstR1?.created_at ?? new Date(0);
+
+    const allBracketMatches = await prisma.tournament_mocamfe.findMany({
+        where: { season, league_id: leagueId },
+        select: {
+            round: true,
+            position: true,
+            winner_id: true,
+            game_id: true,
+            walkover: true,
+            created_at: true,
+        },
+    });
 
     // Only count games that happened after the tournament was created
     const games = await prisma.games.findMany({
         where: {
             season,
             league_id: leagueId,
-            ...(tournamentStart ? { date: { gte: tournamentStart } } : {}),
+            ...(firstR1 ? { date: { gte: tournamentStart } } : {}),
         },
-        orderBy: { date: 'asc' }
+        orderBy: { date: 'asc' },
     });
+
+    const bracketGameIds = allBracketMatches
+        .map(m => m.game_id)
+        .filter((id): id is number => id != null);
+    const feederGameDates =
+        bracketGameIds.length > 0
+            ? await prisma.games.findMany({
+                  where: { id: { in: bracketGameIds } },
+                  select: { id: true, date: true },
+              })
+            : [];
+    const gameDateById = new Map<number, Date>([
+        ...games.map(g => [g.id, g.date] as const),
+        ...feederGameDates.map(g => [g.id, g.date] as const),
+    ]);
 
     const exemptions = await prisma.cup_absence_exemptions.findMany({
         where: { match_id: { in: pendingMatches.map(m => m.id) } }
@@ -340,19 +523,34 @@ export async function computeCupNotifications(season: number, leagueId: number) 
         const opponentId = match.opponent_id ? String(match.opponent_id) : null;
         if (!opponentId) continue;
 
-        let consecutiveSameTeam = 0;
+        const pairingStart = getCupPairingStart(
+            match,
+            allBracketMatches,
+            gameDateById,
+            tournamentStart,
+        );
+
+        const consecutiveSameTeam = countConsecutiveSameTeamGames(
+            games,
+            playerId,
+            opponentId,
+            pairingStart,
+        );
+
         let playerAbsences = 0;
         let opponentAbsences = 0;
 
         for (let i = games.length - 1; i >= 0; i--) {
             const game = games[i];
+            if (game.date < pairingStart) continue;
+
             const brancosSet = new Set([
                 ...(game.brancos_players as any[]).map(String),
-                ...(game.brancos_captain ? [String(game.brancos_captain)] : [])
+                ...(game.brancos_captain ? [String(game.brancos_captain)] : []),
             ]);
             const pretosSet = new Set([
                 ...(game.pretos_players as any[]).map(String),
-                ...(game.pretos_captain ? [String(game.pretos_captain)] : [])
+                ...(game.pretos_captain ? [String(game.pretos_captain)] : []),
             ]);
 
             const allGamePlayers = new Set([...brancosSet, ...pretosSet]);
@@ -364,16 +562,6 @@ export async function computeCupNotifications(season: number, leagueId: number) 
 
             if (!opponentPresent) opponentAbsences++;
             else opponentAbsences = 0;
-
-            if (playerPresent && opponentPresent) {
-                const playerInBrancos = brancosSet.has(playerId);
-                const opponentInBrancos = brancosSet.has(opponentId);
-                if (playerInBrancos === opponentInBrancos) {
-                    consecutiveSameTeam++;
-                } else {
-                    break;
-                }
-            }
         }
 
         if (consecutiveSameTeam >= 3) {

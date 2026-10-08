@@ -26,6 +26,10 @@ type Props = {
     seasons: number[]
     currentSeason: number | undefined
     leagueSlug: string
+    /** When set, shows classic Elo and rank delta alongside primary ratings */
+    compareRatings?: EloEntry[]
+    eloColumnLabel?: string
+    showFaq?: boolean
 }
 
 // ─── Mini chart (inline in table row) ────────────────────────────────────────
@@ -365,7 +369,15 @@ function EloFAQ({ currentSeason }: { currentSeason: number | undefined }) {
 }
 
 // ─── Main component ──────────────────────────────────────────────────────────
-export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }: Props) {
+export default function EloTable({
+    ratings,
+    seasons,
+    currentSeason,
+    leagueSlug,
+    compareRatings,
+    eloColumnLabel = 'Elo',
+    showFaq = true,
+}: Props) {
     const [expanded, setExpanded] = useState<string | null>(null)
     const [sortBy, setSortBy] = useState<SortField>('elo')
     const [minGames, setMinGames] = useState(10)
@@ -413,6 +425,26 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
         }
         return list
     }, [ratings, sortBy, minGames])
+
+    const compareByName = useMemo(() => {
+        if (!compareRatings) return null
+        const map = new Map<string, EloEntry>()
+        for (const r of compareRatings) map.set(r.name, r)
+        return map
+    }, [compareRatings])
+
+    const classicRankByName = useMemo(() => {
+        if (!compareRatings) return null
+        const sorted = [...compareRatings]
+            .filter(r => r.gamesPlayed >= minGames)
+            .sort((a, b) => b.elo - a.elo)
+        const ranks = new Map<string, number>()
+        sorted.forEach((r, i) => ranks.set(r.name, i + 1))
+        return ranks
+    }, [compareRatings, minGames])
+
+    const compareCols = compareRatings ? 3 : 0
+    const colSpan = 10 + compareCols
 
     const topElo = filtered[0]?.elo ?? 1000
     const bottomElo = filtered.length > 0 ? filtered.at(-1)!.elo : 1000
@@ -528,8 +560,15 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
                                 className={`px-3 py-2 text-right cursor-pointer hover:text-blue-600 ${sortBy === 'elo' ? 'text-blue-600 underline' : ''}`}
                                 onClick={() => setSortBy('elo')}
                             >
-                                Elo
+                                {eloColumnLabel}
                             </th>
+                            {compareByName && (
+                                <>
+                                    <th className="px-3 py-2 text-right hidden sm:table-cell">Elo clássico</th>
+                                    <th className="px-3 py-2 text-right hidden sm:table-cell">Δ</th>
+                                    <th className="px-3 py-2 text-center hidden md:table-cell" title="Posição vs ranking clássico">Pos.</th>
+                                </>
+                            )}
                             <th
                                 className={`px-3 py-2 text-right cursor-pointer hover:text-blue-600 ${sortBy === 'peak' ? 'text-blue-600 underline' : ''}`}
                                 onClick={() => setSortBy('peak')}
@@ -557,7 +596,7 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
                     <tbody>
                         {filtered.length === 0 && (
                             <tr>
-                                <td colSpan={10} className="px-4 py-8 text-center text-gray-400">
+                                <td colSpan={colSpan} className="px-4 py-8 text-center text-gray-400">
                                     Nenhum jogador com os filtros selecionados.
                                 </td>
                             </tr>
@@ -567,6 +606,11 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
                             const barWidth = topElo === bottomElo ? 50 : ((r.elo - bottomElo) / (topElo - bottomElo)) * 100
                             const isExpanded = expanded === r.id
                             const winRate = r.gamesPlayed > 0 ? ((r.wins / r.gamesPlayed) * 100).toFixed(0) : '0'
+                            const classic = compareByName?.get(r.name)
+                            const classicElo = classic?.elo
+                            const eloDelta = classicElo != null ? r.elo - classicElo : null
+                            const classicRank = classicRankByName?.get(r.name)
+                            const rankDelta = classicRank != null ? classicRank - (idx + 1) : null
 
                             return (
                                 <Fragment key={r.id}>
@@ -596,6 +640,23 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
                                             </div>
                                         </td>
                                         <td className="px-3 py-2 text-right font-bold">{r.elo}</td>
+                                        {compareByName && (
+                                            <>
+                                                <td className="px-3 py-2 text-right hidden sm:table-cell text-gray-500">
+                                                    {classicElo ?? '—'}
+                                                </td>
+                                                <td className={`px-3 py-2 text-right hidden sm:table-cell font-mono text-xs ${eloDelta != null && eloDelta > 0 ? 'text-green-600' : eloDelta != null && eloDelta < 0 ? 'text-red-500' : 'text-gray-400'}`}>
+                                                    {eloDelta != null ? (eloDelta > 0 ? `+${eloDelta}` : String(eloDelta)) : '—'}
+                                                </td>
+                                                <td className="px-3 py-2 text-center hidden md:table-cell text-xs">
+                                                    {rankDelta != null ? (
+                                                        <span className={rankDelta > 0 ? 'text-green-600' : rankDelta < 0 ? 'text-red-500' : 'text-gray-400'}>
+                                                            {rankDelta > 0 ? `+${rankDelta}` : rankDelta === 0 ? '—' : String(rankDelta)}
+                                                        </span>
+                                                    ) : '—'}
+                                                </td>
+                                            </>
+                                        )}
                                         <td className="px-3 py-2 text-right text-gray-500">{r.peak}</td>
                                         <td className="px-3 py-2 text-center hidden sm:table-cell">{r.gamesPlayed}</td>
                                         <td className="px-3 py-2 text-center hidden sm:table-cell text-green-600">{r.wins}</td>
@@ -608,13 +669,16 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
                                     </tr>
                                     {isExpanded && (
                                         <tr className="bg-gray-50">
-                                            <td colSpan={10} className="px-4 py-4">
+                                            <td colSpan={colSpan} className="px-4 py-4">
                                                 <div className="text-sm font-medium mb-2">
                                                     Evolução do Elo — {r.name} ({seasonLabel})
                                                 </div>
                                                 <FullChart history={r.history} />
                                                 <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-500">
                                                     <span>Elo atual: <strong className={diff >= 0 ? 'text-green-600' : 'text-red-500'}>{r.elo}</strong></span>
+                                                    {classicElo != null && (
+                                                        <span>Elo clássico: <strong>{classicElo}</strong></span>
+                                                    )}
                                                     <span>Peak: <strong>{r.peak}</strong></span>
                                                     <span>Win rate: <strong>{winRate}%</strong></span>
                                                     <span>Jogos: <strong>{r.gamesPlayed}</strong></span>
@@ -631,8 +695,7 @@ export default function EloTable({ ratings, seasons, currentSeason, leagueSlug }
 
             </div>{/* end loading overlay wrapper */}
 
-            {/* ─── FAQ ─────────────────────────────────────── */}
-            <EloFAQ currentSeason={currentSeason} />
+            {showFaq && <EloFAQ currentSeason={currentSeason} />}
         </div>
     )
 }

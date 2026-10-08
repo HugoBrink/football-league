@@ -1,5 +1,6 @@
 import { computeEloRatings, fetchEloSuggestions, getAllLeagues, getLeagueBySlug, getLeagueSeasons } from "@/app/lib/data";
 import { auth } from "@/auth";
+import Link from "next/link";
 import EloTable from "./EloTable";
 import EloSuggestionBox from "./EloSuggestionBox";
 
@@ -38,6 +39,14 @@ export default async function EloPage({ searchParams }: { searchParams: Promise<
                 <p className="text-sm text-gray-600">
                     Rating Elo calculado jogo a jogo. Começa em 1000.
                     Ganhar contra equipas mais fortes dá mais pontos. K=32.
+                </p>
+                <p className="text-sm mt-2">
+                    <Link
+                        href={`/players/elo/experiment?league=${league.slug}`}
+                        className="text-blue-600 hover:underline"
+                    >
+                        Experimentar: Elo vs média adversária
+                    </Link>
                 </p>
             </div>
 

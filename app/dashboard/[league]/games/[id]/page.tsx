@@ -1,7 +1,7 @@
 import { computeEloSnapshotForGame, fetchGame, fetchGameComments, fetchGamePlayerNames, fetchGameTeamsWithElo, fetchVoterNames, fetchPaidPlayers, getLeagueBySlug } from "@/app/lib/data";
 import { DeleteGame } from "@/app/components/DeleteGame";
 import { EditGame } from "@/app/components/EditGame";
-import GameEloBreakdown from "@/app/components/GameEloBreakdown";
+import GameEloBreakdownSwitch from "@/app/components/GameEloBreakdownSwitch";
 import GameVoteResults from "@/app/components/GameVoteResults";
 import GameComments from "@/app/components/GameComments";
 import AddResultForm from "@/app/components/AddResultForm";
@@ -34,8 +34,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
         ...(game.pretos_captain ? [String(game.pretos_captain)] : []),
     ];
 
-    const [eloSnapshot, teamsWithElo, session, voters, paidPlayers, playerNames, comments, cupMatches, allTournamentMatches] = await Promise.all([
-        hasResult ? computeEloSnapshotForGame(league.id, gameId) : null,
+    const [eloSnapshotTeam, eloSnapshotOpponent, teamsWithElo, session, voters, paidPlayers, playerNames, comments, cupMatches, allTournamentMatches] = await Promise.all([
+        hasResult ? computeEloSnapshotForGame(league.id, gameId, 'team') : null,
+        hasResult ? computeEloSnapshotForGame(league.id, gameId, 'opponentAvg') : null,
         fetchGameTeamsWithElo(gameId),
         auth(),
         fetchVoterNames(gameId),
@@ -117,9 +118,14 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
             )}
 
             {/* Post-game Elo breakdown (has result) */}
-            {hasResult && eloSnapshot && (
+            {hasResult && eloSnapshotTeam && eloSnapshotOpponent && (
                 <div className="w-full mt-2">
-                    <GameEloBreakdown snapshot={eloSnapshot} voterSet={voterSet} paidSet={paidSet} />
+                    <GameEloBreakdownSwitch
+                        teamSnapshot={eloSnapshotTeam}
+                        opponentSnapshot={eloSnapshotOpponent}
+                        voterSet={voterSet}
+                        paidSet={paidSet}
+                    />
                 </div>
             )}
 

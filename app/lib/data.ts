@@ -710,7 +710,33 @@ function resolveGameTeams(
     };
 }
 
-export async function computeEloRatings(leagueId: number, season?: number) {
+export type EloComputeMode = 'team' | 'opponentAvg';
+
+function eloDeltaForPlayer(
+    mode: EloComputeMode,
+    playerElo: number,
+    side: 'brancos' | 'pretos',
+    avgBrancos: number,
+    avgPretos: number,
+    actualB: number,
+    actualP: number,
+    teamExpB: number,
+    teamExpP: number,
+    mm: number,
+): number {
+    if (mode === 'team') {
+        return side === 'brancos'
+            ? ELO_K * mm * (actualB - teamExpB)
+            : ELO_K * mm * (actualP - teamExpP);
+    }
+    const exp = side === 'brancos'
+        ? expectedScore(playerElo, avgPretos)
+        : expectedScore(playerElo, avgBrancos);
+    const actual = side === 'brancos' ? actualB : actualP;
+    return ELO_K * mm * (actual - exp);
+}
+
+async function computeEloRatingsWithMode(leagueId: number, season: number | undefined, mode: EloComputeMode) {
     const allGames = await prisma.games.findMany({
         where: { league_id: leagueId, ...(season != null ? { season } : {}) },
         orderBy: [{ season: 'asc' }, { date: 'asc' }, { numero: 'asc' }],
@@ -747,7 +773,6 @@ export async function computeEloRatings(leagueId: number, season?: number) {
 
     let gameNum = 0;
     for (const game of allGames) {
-        // Skip games without a result
         if (game.brancos_score == null || game.pretos_score == null) continue;
 
         gameNum++;
@@ -770,7 +795,8 @@ export async function computeEloRatings(leagueId: number, season?: number) {
 
         for (const name of brancosNames) {
             const entry = getElo(name);
-            entry.elo += ELO_K * mm * (actualB - expB);
+            const expIndividual = mode === 'team' ? expB : expectedScore(entry.elo, avgPretos);
+            entry.elo += ELO_K * mm * (actualB - expIndividual);
             entry.games++;
             if (isDraw) entry.draws++;
             else if (brancosWon) entry.wins++;
@@ -780,7 +806,8 @@ export async function computeEloRatings(leagueId: number, season?: number) {
         }
         for (const name of pretosNames) {
             const entry = getElo(name);
-            entry.elo += ELO_K * mm * (actualP - expP);
+            const expIndividual = mode === 'team' ? expP : expectedScore(entry.elo, avgBrancos);
+            entry.elo += ELO_K * mm * (actualP - expIndividual);
             entry.games++;
             if (isDraw) entry.draws++;
             else if (!brancosWon) entry.wins++;
@@ -810,6 +837,15 @@ export async function computeEloRatings(leagueId: number, season?: number) {
     return results;
 }
 
+export async function computeEloRatings(leagueId: number, season?: number) {
+    return computeEloRatingsWithMode(leagueId, season, 'team');
+}
+
+/** Each player's expected score vs the opposing team's average Elo (same K and margin rules). */
+export async function computeEloRatingsVsOpponentAvg(leagueId: number, season?: number) {
+    return computeEloRatingsWithMode(leagueId, season, 'opponentAvg');
+}
+
 // ---------------------------------------------------------------------------
 // Detailed Elo history for a specific player (for profile page)
 // ---------------------------------------------------------------------------
@@ -832,7 +868,11 @@ export type PlayerEloGameEntry = {
     delta: number;
 };
 
-export async function computePlayerEloHistory(playerName: string, leagueId: number): Promise<PlayerEloGameEntry[]> {
+export async function computePlayerEloHistory(
+    playerName: string,
+    leagueId: number,
+    mode: EloComputeMode = 'team',
+): Promise<PlayerEloGameEntry[]> {
     const allGames = await prisma.games.findMany({
         where: { league_id: leagueId },
         orderBy: [{ season: 'asc' }, { date: 'asc' }, { numero: 'asc' }],
@@ -869,15 +909,15 @@ export async function computePlayerEloHistory(playerName: string, leagueId: numb
         const actualP = 1 - actualB;
         const mm = marginMultiplier(game.brancos_score - game.pretos_score, new Date(game.date));
 
-        const rawDeltaB = ELO_K * mm * (actualB - expB);
-        const rawDeltaP = ELO_K * mm * (actualP - expP);
-
         const isInBrancos = brancosNames.includes(playerName);
         const isInPretos = pretosNames.includes(playerName);
 
         if (isInBrancos || isInPretos) {
             const before = getElo(playerName);
-            const rawDelta = isInBrancos ? rawDeltaB : rawDeltaP;
+            const side = isInBrancos ? 'brancos' as const : 'pretos' as const;
+            const rawDelta = eloDeltaForPlayer(
+                mode, before, side, avgBrancos, avgPretos, actualB, actualP, expB, expP, mm,
+            );
             const after = before + rawDelta;
             const roundedBefore = Math.round(before);
             const roundedAfter = Math.round(after);
@@ -905,9 +945,18 @@ export async function computePlayerEloHistory(playerName: string, leagueId: numb
             });
         }
 
-        // Update all elos
-        for (const n of brancosNames) eloByName.set(n, getElo(n) + rawDeltaB);
-        for (const n of pretosNames) eloByName.set(n, getElo(n) + rawDeltaP);
+        for (const n of brancosNames) {
+            const d = eloDeltaForPlayer(
+                mode, getElo(n), 'brancos', avgBrancos, avgPretos, actualB, actualP, expB, expP, mm,
+            );
+            eloByName.set(n, getElo(n) + d);
+        }
+        for (const n of pretosNames) {
+            const d = eloDeltaForPlayer(
+                mode, getElo(n), 'pretos', avgBrancos, avgPretos, actualB, actualP, expB, expP, mm,
+            );
+            eloByName.set(n, getElo(n) + d);
+        }
     }
 
     return history;
@@ -936,7 +985,11 @@ export type GameEloSnapshot = {
     pretosAvgAfter: number;
 };
 
-export async function computeEloSnapshotForGame(leagueId: number, gameId: number): Promise<GameEloSnapshot | null> {
+export async function computeEloSnapshotForGame(
+    leagueId: number,
+    gameId: number,
+    mode: EloComputeMode = 'team',
+): Promise<GameEloSnapshot | null> {
     const allGames = await prisma.games.findMany({
         where: { league_id: leagueId },
         orderBy: [{ season: 'asc' }, { date: 'asc' }, { numero: 'asc' }],
@@ -980,12 +1033,13 @@ export async function computeEloSnapshotForGame(leagueId: number, gameId: number
         const pretosSnapshots: PlayerEloSnapshot[] = [];
 
         const mm = marginMultiplier(game.brancos_score - game.pretos_score, new Date(game.date));
-        const rawDeltaB = ELO_K * mm * (actualB - expB);
-        const rawDeltaP = ELO_K * mm * (actualP - expP);
 
         for (const name of brancosNames) {
             const before = getElo(name);
-            const after = before + rawDeltaB;
+            const delta = eloDeltaForPlayer(
+                mode, before, 'brancos', avgBrancosBefore, avgPretosBefore, actualB, actualP, expB, expP, mm,
+            );
+            const after = before + delta;
             setElo(name, after);
             if (isTargetGame) {
                 const roundedBefore = Math.round(before);
@@ -1001,7 +1055,10 @@ export async function computeEloSnapshotForGame(leagueId: number, gameId: number
         }
         for (const name of pretosNames) {
             const before = getElo(name);
-            const after = before + rawDeltaP;
+            const delta = eloDeltaForPlayer(
+                mode, before, 'pretos', avgBrancosBefore, avgPretosBefore, actualB, actualP, expB, expP, mm,
+            );
+            const after = before + delta;
             setElo(name, after);
             if (isTargetGame) {
                 const roundedBefore = Math.round(before);

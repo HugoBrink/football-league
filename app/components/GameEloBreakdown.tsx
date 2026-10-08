@@ -15,6 +15,8 @@ type GameEloSnapshot = {
     pretosAvgAfter: number
 }
 
+type EloBreakdownMode = 'team' | 'opponentAvg'
+
 function DeltaBadge({ delta }: { delta: number }) {
     if (delta === 0) return <span className="text-gray-400 text-xs font-mono">±0</span>
     const isPositive = delta > 0
@@ -25,7 +27,7 @@ function DeltaBadge({ delta }: { delta: number }) {
     )
 }
 
-function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet, paidSet }: {
+function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet, paidSet, mode }: {
     label: string
     players: PlayerEloSnapshot[]
     avgBefore: number
@@ -33,20 +35,22 @@ function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet,
     labelColor: string
     voterSet?: Set<string>
     paidSet?: Set<string>
+    mode: EloBreakdownMode
 }) {
     const avgDelta = avgAfter - avgBefore
+    const allSameDelta = players.length > 0 && players.every(p => p.delta === players[0].delta)
 
     return (
         <div className="flex-1 min-w-0">
             {/* Team header */}
             <div className={`text-center rounded-t-lg py-2 px-3 ${labelColor}`}>
                 <div className="font-bold text-sm">{label}</div>
-                <div className="flex items-center justify-center gap-2 mt-1">
-                    <span className="text-xs text-gray-500">Elo equipa:</span>
+                <div className="flex items-center justify-center gap-2 mt-1 flex-wrap">
+                    <span className="text-xs text-gray-500">Média equipa:</span>
                     <span className="font-semibold text-sm">{avgBefore}</span>
                     <span className="text-gray-400">→</span>
                     <span className="font-semibold text-sm">{avgAfter}</span>
-                    <DeltaBadge delta={avgDelta} />
+                    {(mode === 'team' || allSameDelta) && <DeltaBadge delta={avgDelta} />}
                 </div>
             </div>
 
@@ -75,7 +79,17 @@ function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet,
     )
 }
 
-export default function GameEloBreakdown({ snapshot, voterSet, paidSet }: { snapshot: GameEloSnapshot; voterSet?: Set<string>; paidSet?: Set<string> }) {
+export default function GameEloBreakdown({
+    snapshot,
+    voterSet,
+    paidSet,
+    mode = 'team',
+}: {
+    snapshot: GameEloSnapshot
+    voterSet?: Set<string>
+    paidSet?: Set<string>
+    mode?: EloBreakdownMode
+}) {
     const eloDiff = snapshot.brancosAvgBefore - snapshot.pretosAvgBefore
     const favoriteLabel = eloDiff > 5
         ? 'Brancos favoritos'
@@ -100,6 +114,7 @@ export default function GameEloBreakdown({ snapshot, voterSet, paidSet }: { snap
                     labelColor="bg-gray-100"
                     voterSet={voterSet}
                     paidSet={paidSet}
+                    mode={mode}
                 />
                 <TeamColumn
                     label="Pretos"
@@ -109,10 +124,13 @@ export default function GameEloBreakdown({ snapshot, voterSet, paidSet }: { snap
                     labelColor="bg-gray-800 text-white [&_.text-gray-500]:text-gray-300"
                     voterSet={voterSet}
                     paidSet={paidSet}
+                    mode={mode}
                 />
             </div>
             <p className="text-[10px] text-gray-400 text-center">
-                Elo calculado cumulativamente sobre todos os jogos da liga. K=32.
+                {mode === 'team'
+                    ? 'Todos na equipa ganham/perdem o mesmo Δ (Elo de equipa). K=32.'
+                    : 'Δ individual vs média da equipa adversária. K=32.'}
             </p>
         </div>
     )

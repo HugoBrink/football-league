@@ -48,7 +48,7 @@ export default function CupNotifications({ notifications }: Props) {
                             {pair.player1Name} e {pair.player2Name} devem ser capitaes de equipas opostas
                         </p>
                         <p className="text-sm text-yellow-600 mt-1">
-                            Estiveram na mesma equipa {pair.consecutiveSameTeamGames} jogos consecutivos sem se enfrentarem na taca.
+                            Estiveram na mesma equipa {pair.consecutiveSameTeamGames} jogos consecutivos (desde este confronto na taca) sem se enfrentarem.
                         </p>
                     </div>
                 </div>

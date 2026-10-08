@@ -1,5 +1,5 @@
 import { computeEloSnapshotForGame, fetchGame, fetchGameComments, getLeagueBySlug } from "@/app/lib/data";
-import GameEloBreakdown from "@/app/components/GameEloBreakdown";
+import GameEloBreakdownSwitch from "@/app/components/GameEloBreakdownSwitch";
 import GameVoteResults from "@/app/components/GameVoteResults";
 import GameComments from "@/app/components/GameComments";
 import { ArrowLeft } from "lucide-react";
@@ -18,8 +18,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
 
     const hasResult = game.brancos_score != null && game.pretos_score != null;
     const gameId = game.id as number;
-    const [eloSnapshot, comments, session] = await Promise.all([
-        hasResult ? computeEloSnapshotForGame(league.id, gameId) : null,
+    const [eloSnapshotTeam, eloSnapshotOpponent, comments, session] = await Promise.all([
+        hasResult ? computeEloSnapshotForGame(league.id, gameId, 'team') : null,
+        hasResult ? computeEloSnapshotForGame(league.id, gameId, 'opponentAvg') : null,
         fetchGameComments(gameId),
         auth(),
     ]);
@@ -39,9 +40,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
                 <p className="text-sm font-medium text-amber-600">⏳ Resultado por adicionar</p>
             )}
 
-            {eloSnapshot && (
+            {eloSnapshotTeam && eloSnapshotOpponent && (
                 <div className="w-full mt-2">
-                    <GameEloBreakdown snapshot={eloSnapshot} />
+                    <GameEloBreakdownSwitch
+                        teamSnapshot={eloSnapshotTeam}
+                        opponentSnapshot={eloSnapshotOpponent}
+                    />
                 </div>
             )}
 

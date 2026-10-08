@@ -1,9 +1,22 @@
-import { fetchPlayerAllSeasons, fetchPlayerMVPStats, getAllLeagues, computeEloRatings, computePlayerEloHistory } from "@/app/lib/data";
+import {
+    fetchPlayerAllSeasons,
+    fetchPlayerMVPStats,
+    getAllLeagues,
+    computeEloRatings,
+    computeEloRatingsVsOpponentAvg,
+    computePlayerEloHistory,
+} from "@/app/lib/data";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import RenamePlayerForm from "./RenamePlayerForm";
+import {
+    PlayerEloProvider,
+    PlayerEloHeaderBadge,
+    PlayerEloPeakStat,
+    PlayerEloHistorySection,
+} from "./PlayerEloProvider";
 
 export const dynamic = 'force-dynamic';
 
@@ -23,17 +36,21 @@ export default async function PlayerProfilePage({ params, searchParams }: {
 
     if (!league) notFound();
 
-    const [seasonRows, session, mvpStats, eloData, eloHistory] = await Promise.all([
+    const [seasonRows, session, mvpStats, eloClassic, eloExperimental, eloHistoryClassic, eloHistoryExperimental] = await Promise.all([
         fetchPlayerAllSeasons(playerName, league.id),
         auth(),
         fetchPlayerMVPStats(playerName, league.id),
         computeEloRatings(league.id),
-        computePlayerEloHistory(playerName, league.id),
+        computeEloRatingsVsOpponentAvg(league.id),
+        computePlayerEloHistory(playerName, league.id, 'team'),
+        computePlayerEloHistory(playerName, league.id, 'opponentAvg'),
     ]);
 
     if (seasonRows.length === 0) notFound();
 
-    const playerElo = eloData.find(e => e.name === playerName);
+    const playerEloClassic = eloClassic.find(e => e.name === playerName);
+    const playerEloExperimental = eloExperimental.find(e => e.name === playerName);
+    const hasElo = playerEloClassic || playerEloExperimental;
 
     // Aggregate stats across all seasons
     const totals = seasonRows.reduce(
@@ -52,6 +69,10 @@ export default async function PlayerProfilePage({ params, searchParams }: {
     const isAdmin = !!session?.user;
 
     return (
+        <PlayerEloProvider
+            classicSummary={playerEloClassic ? { elo: playerEloClassic.elo, peak: playerEloClassic.peak } : undefined}
+            experimentalSummary={playerEloExperimental ? { elo: playerEloExperimental.elo, peak: playerEloExperimental.peak } : undefined}
+        >
         <div className="space-y-6 max-w-2xl mx-auto">
             {/* Header */}
             <div className="flex items-center gap-3">
@@ -62,12 +83,7 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                     <h1 className="text-2xl font-bold">{playerName}</h1>
                     <p className="text-sm text-gray-500">{league.name}</p>
                 </div>
-                {playerElo && (
-                    <div className="text-right">
-                        <div className="text-2xl font-bold tabular-nums">{playerElo.elo}</div>
-                        <div className="text-xs text-gray-500">Elo Rating</div>
-                    </div>
-                )}
+                {hasElo && <PlayerEloHeaderBadge />}
             </div>
 
             {/* Admin: Rename */}
@@ -85,10 +101,12 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                     { label: 'Pontos', value: totals.points },
                     { label: 'Goal Diff', value: totals.goalsDiff > 0 ? `+${totals.goalsDiff}` : String(totals.goalsDiff) },
                     { label: 'Win Rate', value: `${winRate}%` },
-                    { label: 'Elo Peak', value: playerElo ? playerElo.peak : '-' },
+                    { label: 'Elo Peak', value: hasElo ? null : '-', isEloPeak: true },
                 ].map(stat => (
                     <div key={stat.label} className="rounded-lg border p-3 text-center">
-                        <div className="text-lg font-bold">{stat.value}</div>
+                        <div className="text-lg font-bold">
+                            {'isEloPeak' in stat && stat.isEloPeak ? <PlayerEloPeakStat /> : stat.value}
+                        </div>
                         <div className="text-xs text-gray-500">{stat.label}</div>
                     </div>
                 ))}
@@ -147,84 +165,13 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                 </div>
             )}
 
-            {/* Elo History */}
-            {eloHistory.length > 0 && (
-                <div>
-                    <h2 className="font-semibold text-sm mb-2">Histórico Elo</h2>
-                    <div className="rounded-lg border overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-xs">
-                                <thead className="bg-gray-50">
-                                    <tr>
-                                        <th className="px-2 py-1.5 text-left font-medium">#</th>
-                                        <th className="px-2 py-1.5 text-left font-medium">Jogo</th>
-                                        <th className="px-2 py-1.5 text-center font-medium">Res.</th>
-                                        <th className="px-2 py-1.5 text-right font-medium">Antes</th>
-                                        <th className="px-2 py-1.5 text-right font-medium">Δ</th>
-                                        <th className="px-2 py-1.5 text-right font-medium">Depois</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                    {[...eloHistory].reverse().map((entry) => {
-                                        const teamCaptain = entry.playerTeam === 'brancos' ? entry.captainBrancos : entry.captainPretos;
-                                        const oppCaptain = entry.playerTeam === 'brancos' ? entry.captainPretos : entry.captainBrancos;
-                                        const teamAvg = entry.playerTeam === 'brancos' ? entry.brancosAvgElo : entry.pretosAvgElo;
-                                        const oppAvg = entry.playerTeam === 'brancos' ? entry.pretosAvgElo : entry.brancosAvgElo;
-                                        const teamScore = entry.playerTeam === 'brancos' ? entry.brancosScore : entry.pretosScore;
-                                        const oppScore = entry.playerTeam === 'brancos' ? entry.pretosScore : entry.brancosScore;
+            <PlayerEloHistorySection
+                classicHistory={eloHistoryClassic}
+                experimentalHistory={eloHistoryExperimental}
+                leagueSlug={league.slug}
+            />
 
-                                        return (
-                                            <tr key={entry.gameId} className="hover:bg-gray-50">
-                                                <td className="px-2 py-1.5 text-gray-400">{entry.season}</td>
-                                                <td className="px-2 py-1.5">
-                                                    <Link
-                                                        href={`/dashboard/${league.slug}/games/${entry.gameId}`}
-                                                        className="text-blue-600 hover:underline font-medium"
-                                                    >
-                                                        #{entry.gameNumero}
-                                                    </Link>
-                                                    <span className="text-gray-400 ml-1">
-                                                        {new Date(entry.date).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}
-                                                    </span>
-                                                    <div className="text-[10px] mt-0.5 leading-tight">
-                                                        <span className={`font-bold text-gray-700 ${entry.result === 'win' ? 'underline' : ''}`}>
-                                                            {teamCaptain ? `©${teamCaptain}` : entry.playerTeam === 'brancos' ? 'Brancos' : 'Pretos'}
-                                                        </span>
-                                                        <span className="text-gray-400 tabular-nums ml-0.5">({teamAvg})</span>
-                                                        <span className="text-gray-400"> vs </span>
-                                                        <span className={`text-gray-500 ${entry.result === 'loss' ? 'underline' : ''}`}>
-                                                            {oppCaptain ? `©${oppCaptain}` : entry.playerTeam === 'brancos' ? 'Pretos' : 'Brancos'}
-                                                        </span>
-                                                        <span className="text-gray-400 tabular-nums ml-0.5">({oppAvg})</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-2 py-1.5 text-center">
-                                                    <span className={`font-bold ${
-                                                        entry.result === 'win' ? 'text-green-600' :
-                                                        entry.result === 'loss' ? 'text-red-500' : 'text-gray-500'
-                                                    }`}>
-                                                        {teamScore}-{oppScore}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-1.5 text-right tabular-nums text-gray-500">{entry.eloBefore}</td>
-                                                <td className={`px-2 py-1.5 text-right tabular-nums font-bold ${
-                                                    entry.delta > 0 ? 'text-green-600' : entry.delta < 0 ? 'text-red-500' : 'text-gray-500'
-                                                }`}>
-                                                    {entry.delta > 0 ? '+' : ''}{entry.delta}
-                                                </td>
-                                                <td className="px-2 py-1.5 text-right tabular-nums font-bold">{entry.eloAfter}</td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Elo Chart link */}
-            {playerElo && (
+            {hasElo && (
                 <div className="text-center">
                     <Link
                         href={`/players/elo?league=${league.slug}`}
@@ -235,5 +182,6 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                 </div>
             )}
         </div>
+        </PlayerEloProvider>
     );
 }

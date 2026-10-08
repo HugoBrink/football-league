@@ -8,7 +8,7 @@ import { z } from "zod";
 import { getWinningAndLosingTeams } from "../helpers/functions";
 import prisma from "./client";
 import { Game, TEAM_SIZES } from "./definitions";
-import { updateMatchFromGame } from "./tournament";
+import { revertCupDecisionsFromGame, updateMatchFromGame } from "./tournament";
 
 const allowedTeamSizes = new Set<number>(TEAM_SIZES);
 
@@ -50,6 +50,12 @@ const gameSchemaObject = z.object({
 
 const CreateGame = gameSchemaObject.omit({ numero: true }).superRefine(refineTeamSizes);
 const gameSchema = gameSchemaObject.superRefine(refineTeamSizes);
+
+/** Fields validated in the form but not stored on `games`. */
+function toGameDbData(data: z.infer<typeof gameSchemaObject>) {
+    const { tournament_match_id: _tournamentMatchId, numero: _numero, ...gameData } = data;
+    return gameData;
+}
 
 async function batchUpdatePlayers(
     playerIds: string[],
@@ -209,10 +215,14 @@ export async function createGame(leagueSlug: string, formData: FormData): Promis
     }
 
     const game = await prisma.games.create({
-        data: { ...parsedFormData.data, season: league.current_season, league_id: league.id }
+        data: { ...toGameDbData(parsedFormData.data), season: league.current_season, league_id: league.id },
     });
 
-    if (game.id && hasResult) {
+    const isDraw =
+        hasResult &&
+        parsedFormData.data.brancos_score === parsedFormData.data.pretos_score;
+
+    if (game.id && hasResult && !isDraw) {
         await updateMatchFromGame(game.id, league.current_season, league.id);
     }
 
@@ -236,6 +246,10 @@ export async function deleteGame(leagueSlug: string, game: Game) {
     const session = await auth();
     if (!session?.user) throw new Error('Not authorized');
 
+    const league = await prisma.leagues.findUnique({ where: { slug: leagueSlug } });
+    if (!league) throw new Error('League not found');
+    if (game.id == null) throw new Error('Game not found');
+
     // Only revert player stats if the game had a result
     if (game.brancos_score != null && game.pretos_score != null) {
         const { winningTeam, losingTeam, isDraw } = getWinningAndLosingTeams(game);
@@ -254,10 +268,7 @@ export async function deleteGame(leagueSlug: string, game: Game) {
         }
     }
 
-    await prisma.tournament_mocamfe.updateMany({
-        where: { game_id: game.id },
-        data: { game_id: null, winner_id: null }
-    });
+    await revertCupDecisionsFromGame(game.id, league.current_season, league.id);
 
     // Clean up voting data and comments for this game
     await prisma.game_votes.deleteMany({ where: { game_id: game.id } });
@@ -332,12 +343,20 @@ export async function updateGame(leagueSlug: string, game: Game, formData: FormD
         }
     }
 
+    if (game.id == null) throw new Error('Game not found');
+
+    await revertCupDecisionsFromGame(game.id, league.current_season, league.id);
+
     const updatedGame = await prisma.games.update({
         where: { id: game.id },
-        data: parsedFormData.data
+        data: toGameDbData(parsedFormData.data),
     });
 
-    if (updatedGame.id && hasNewResult) {
+    const isDrawNew =
+        hasNewResult &&
+        parsedFormData.data.brancos_score === parsedFormData.data.pretos_score;
+
+    if (updatedGame.id && hasNewResult && !isDrawNew) {
         await updateMatchFromGame(updatedGame.id, league.current_season, league.id);
     }
 
@@ -602,7 +621,9 @@ export async function addResultToGame(leagueSlug: string, gameId: number, branco
         data: { brancos_score: brancosScore, pretos_score: pretosScore, goal_difference: goalDifference }
     });
 
-    await updateMatchFromGame(gameId, league.current_season, league.id);
+    if (!isDraw) {
+        await updateMatchFromGame(gameId, league.current_season, league.id);
+    }
 
     // Now that we have a result, close any open voting and open for this game
     await prisma.voting_sessions.updateMany({
