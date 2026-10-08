@@ -53,8 +53,26 @@ const gameSchema = gameSchemaObject.superRefine(refineTeamSizes);
 
 /** Fields validated in the form but not stored on `games`. */
 function toGameDbData(data: z.infer<typeof gameSchemaObject>) {
-    const { tournament_match_id: _tournamentMatchId, numero: _numero, ...gameData } = data;
-    return gameData;
+    const {
+        date,
+        brancos_score,
+        pretos_score,
+        goal_difference,
+        brancos_captain,
+        brancos_players,
+        pretos_captain,
+        pretos_players,
+    } = data;
+    return {
+        date,
+        brancos_score,
+        pretos_score,
+        goal_difference,
+        brancos_captain,
+        brancos_players,
+        pretos_captain,
+        pretos_players,
+    };
 }
 
 async function batchUpdatePlayers(
