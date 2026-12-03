@@ -54,8 +54,24 @@ model users {
   email    String?
 }
 
+model cups {
+  id           Int       @id @default(autoincrement())
+  league_id    Int
+  season       Int       @db.SmallInt
+  name         String
+  edition      Int
+  status       String    @default("active") // active | completed
+  winner_id    BigInt?
+  completed_at DateTime?
+  created_at   DateTime  @default(now())
+
+  @@unique([league_id, edition])
+  @@index([league_id])
+}
+
 model tournament_mocamfe {
   id              Int      @id @default(autoincrement())
+  cup_id          Int?
   season          Int      @default(2) @db.SmallInt
   league_id       Int      @default(1) @db.SmallInt
   round           Int      // 1 = primeira ronda, 2 = quartos, 3 = semi, 4 = final
@@ -68,10 +84,11 @@ model tournament_mocamfe {
   walkover_reason String?
   created_at      DateTime @default(now())
 
-  @@unique([season, league_id, round, position])
+  @@unique([cup_id, round, position])
   @@index([player_id])
   @@index([opponent_id])
   @@index([league_id])
+  @@index([cup_id])
 }
 
 model cup_absence_exemptions {

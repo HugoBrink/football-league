@@ -10,13 +10,23 @@ type SimplePlayer = { id: string; name: string };
 type Props = {
     matches: TournamentMatch[]
     players: SimplePlayer[]
-    onCreateBracket: (playerIds: string[]) => Promise<void>
+    onCreateBracket: (playerIds: string[], cupName: string) => Promise<void>
     isAdmin?: boolean
+    showCreateForm?: boolean
+    defaultCupName?: string
 }
 
-export default function TournamentBracket({ matches, players, onCreateBracket, isAdmin }: Props) {
+export default function TournamentBracket({
+    matches,
+    players,
+    onCreateBracket,
+    isAdmin,
+    showCreateForm,
+    defaultCupName = 'Taça',
+}: Props) {
     const [isCreating, setIsCreating] = useState(false);
     const [selectedPlayers, setSelectedPlayers] = useState<Set<string>>(new Set());
+    const [cupName, setCupName] = useState(defaultCupName);
     const [view, setView] = useState<'bracket' | 'list'>('bracket');
 
     const getPlayerName = (id: bigint | null) => {
@@ -32,12 +42,15 @@ export default function TournamentBracket({ matches, players, onCreateBracket, i
 
     const handleCreateBracket = async () => {
         if (selectedPlayers.size < 4) { alert('Seleciona pelo menos 4 jogadores'); return; }
+        if (!cupName.trim()) { alert('Indica o nome da taça'); return; }
         setIsCreating(true);
-        try { await onCreateBracket(Array.from(selectedPlayers)); } finally { setIsCreating(false); }
+        try {
+            await onCreateBracket(Array.from(selectedPlayers), cupName.trim());
+        } finally { setIsCreating(false); }
     };
 
     if (matches.length === 0) {
-        if (!isAdmin) {
+        if (!isAdmin || !showCreateForm) {
             return (
                 <div className="border rounded-lg p-6 bg-white text-center">
                     <p className="text-gray-500">🏆 Torneio ainda não foi sorteado.</p>
@@ -46,6 +59,19 @@ export default function TournamentBracket({ matches, players, onCreateBracket, i
         }
         return (
             <div className="space-y-4">
+                <div className="border rounded-lg p-4 bg-white space-y-3">
+                    <h3 className="font-medium text-gray-900">Nova taça</h3>
+                    <label className="block text-sm text-gray-700">
+                        Nome da taça
+                        <input
+                            type="text"
+                            value={cupName}
+                            onChange={e => setCupName(e.target.value)}
+                            className="mt-1 w-full border border-gray-200 rounded-md px-3 py-2 text-gray-900"
+                            placeholder="ex: Taça de Inverno"
+                        />
+                    </label>
+                </div>
                 <div className="border rounded-lg p-4 bg-white">
                     <h3 className="font-medium mb-4 text-gray-900">Selecionar Participantes</h3>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -62,7 +88,7 @@ export default function TournamentBracket({ matches, players, onCreateBracket, i
                     disabled={isCreating || selectedPlayers.size < 4}
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg disabled:bg-gray-300 font-medium"
                 >
-                    {isCreating ? 'Sorteando...' : `Sortear Primeira Ronda (${selectedPlayers.size} jogadores)`}
+                    {isCreating ? 'Sorteando...' : `Sortear — ${cupName || 'Taça'} (${selectedPlayers.size} jogadores)`}
                 </button>
             </div>
         );
