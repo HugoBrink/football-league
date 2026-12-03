@@ -6,7 +6,7 @@ import GameVoteResults from "@/app/components/GameVoteResults";
 import GameComments from "@/app/components/GameComments";
 import AddResultForm from "@/app/components/AddResultForm";
 import AdminPaymentToggle from "@/app/components/AdminPaymentToggle";
-import { detectCupMatchesForGame, getRoundName, calculateTotalRounds, fetchTournamentMatches } from "@/app/lib/tournament";
+import { detectCupMatchesForGame, getRoundName, calculateTotalRounds, fetchActiveTournamentMatches } from "@/app/lib/tournament";
 import EloSimulation from "@/app/components/EloSimulation";
 import { Game } from "@/app/lib/definitions";
 import { ArrowLeft } from "lucide-react";
@@ -43,8 +43,8 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
         fetchPaidPlayers(gameId),
         fetchGamePlayerNames(gameId),
         fetchGameComments(gameId),
-        detectCupMatchesForGame(brancosIds, pretosIds, league.current_season, league.id, new Date(game.date), gameId),
-        fetchTournamentMatches(league.current_season, league.id),
+        detectCupMatchesForGame(brancosIds, pretosIds, league.id, new Date(game.date), gameId),
+        fetchActiveTournamentMatches(league.id),
     ]);
 
     const voterSet = new Set(voters);

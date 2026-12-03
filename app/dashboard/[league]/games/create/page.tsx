@@ -1,6 +1,6 @@
 import { createGame, createPlayerInline } from "@/app/lib/actions";
 import { fetchPlayersNames, getLeagueBySlug } from "@/app/lib/data";
-import { fetchTournamentMatches } from "@/app/lib/tournament";
+import { fetchActiveTournamentMatches } from "@/app/lib/tournament";
 import GameForm from "@/app/components/GameForm";
 import { notFound } from "next/navigation";
 
@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ league: strin
 
     const [players, tournamentMatches] = await Promise.all([
         fetchPlayersNames(league.current_season, league.id),
-        fetchTournamentMatches(league.current_season, league.id)
+        fetchActiveTournamentMatches(league.id)
     ]);
 
     const pendingMatches = tournamentMatches.filter(match => !match.game_id);

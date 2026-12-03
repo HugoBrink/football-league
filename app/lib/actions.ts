@@ -8,7 +8,7 @@ import { z } from "zod";
 import { getWinningAndLosingTeams } from "../helpers/functions";
 import prisma from "./client";
 import { Game, TEAM_SIZES } from "./definitions";
-import { revertCupDecisionsFromGame, updateMatchFromGame } from "./tournament";
+import { advanceWinnerAfterMatch, revertCupDecisionsFromGame, updateMatchFromGame } from "./tournament";
 
 const allowedTeamSizes = new Set<number>(TEAM_SIZES);
 
@@ -241,7 +241,7 @@ export async function createGame(leagueSlug: string, formData: FormData): Promis
         parsedFormData.data.brancos_score === parsedFormData.data.pretos_score;
 
     if (game.id && hasResult && !isDraw) {
-        await updateMatchFromGame(game.id, league.current_season, league.id);
+        await updateMatchFromGame(game.id, league.id);
     }
 
     // Only open voting if the game has a result
@@ -286,7 +286,7 @@ export async function deleteGame(leagueSlug: string, game: Game) {
         }
     }
 
-    await revertCupDecisionsFromGame(game.id, league.current_season, league.id);
+    await revertCupDecisionsFromGame(game.id, league.id);
 
     // Clean up voting data and comments for this game
     await prisma.game_votes.deleteMany({ where: { game_id: game.id } });
@@ -363,7 +363,7 @@ export async function updateGame(leagueSlug: string, game: Game, formData: FormD
 
     if (game.id == null) throw new Error('Game not found');
 
-    await revertCupDecisionsFromGame(game.id, league.current_season, league.id);
+    await revertCupDecisionsFromGame(game.id, league.id);
 
     const updatedGame = await prisma.games.update({
         where: { id: game.id },
@@ -375,7 +375,7 @@ export async function updateGame(leagueSlug: string, game: Game, formData: FormD
         parsedFormData.data.brancos_score === parsedFormData.data.pretos_score;
 
     if (updatedGame.id && hasNewResult && !isDrawNew) {
-        await updateMatchFromGame(updatedGame.id, league.current_season, league.id);
+        await updateMatchFromGame(updatedGame.id, league.id);
     }
 
     revalidatePath(`/dashboard/${leagueSlug}/games`);
@@ -424,24 +424,20 @@ export async function forceMatchResult(matchId: number, winnerId: bigint, reason
     if (!match) throw new Error('Match not found');
     if (match.winner_id) throw new Error('Match already has a winner');
 
+    if (!match.cup_id) throw new Error('Match has no cup');
+
     await prisma.tournament_mocamfe.update({
         where: { id: matchId },
         data: { winner_id: winnerId, walkover: true, walkover_reason: reason }
     });
 
-    // Advance winner to next round
-    const nextRound = match.round + 1;
-    const nextPosition = Math.ceil(match.position / 2);
-    const existingNext = await prisma.tournament_mocamfe.findFirst({
-        where: { season: match.season, league_id: match.league_id, round: nextRound, position: nextPosition }
-    });
-    if (!existingNext) {
-        await prisma.tournament_mocamfe.create({
-            data: { season: match.season, league_id: match.league_id, round: nextRound, position: nextPosition, player_id: winnerId, opponent_id: null, winner_id: null, game_id: null }
-        });
-    } else if (!existingNext.opponent_id) {
-        await prisma.tournament_mocamfe.update({ where: { id: existingNext.id }, data: { opponent_id: winnerId } });
-    }
+    await advanceWinnerAfterMatch(
+        match.cup_id,
+        match.season,
+        match.league_id,
+        { round: match.round, position: match.position },
+        winnerId,
+    );
 
     revalidatePath('/dashboard');
 }
@@ -456,24 +452,21 @@ export async function confirmWalkover(matchId: number, eliminatedPlayerId: bigin
 
     const winnerId = match.player_id === eliminatedPlayerId ? match.opponent_id : match.player_id;
 
+    if (!match.cup_id) throw new Error('Match has no cup');
+
     await prisma.tournament_mocamfe.update({
         where: { id: matchId },
         data: { winner_id: winnerId, walkover: true, walkover_reason: reason ?? 'Ausencia' }
     });
 
     if (winnerId) {
-        const nextRound = match.round + 1;
-        const nextPosition = Math.ceil(match.position / 2);
-        const existingNext = await prisma.tournament_mocamfe.findFirst({
-            where: { season: match.season, league_id: match.league_id, round: nextRound, position: nextPosition }
-        });
-        if (!existingNext) {
-            await prisma.tournament_mocamfe.create({
-                data: { season: match.season, league_id: match.league_id, round: nextRound, position: nextPosition, player_id: winnerId, opponent_id: null, winner_id: null, game_id: null }
-            });
-        } else if (!existingNext.opponent_id) {
-            await prisma.tournament_mocamfe.update({ where: { id: existingNext.id }, data: { opponent_id: winnerId } });
-        }
+        await advanceWinnerAfterMatch(
+            match.cup_id,
+            match.season,
+            match.league_id,
+            { round: match.round, position: match.position },
+            winnerId,
+        );
     }
 
     revalidatePath('/dashboard');
@@ -640,7 +633,7 @@ export async function addResultToGame(leagueSlug: string, gameId: number, branco
     });
 
     if (!isDraw) {
-        await updateMatchFromGame(gameId, league.current_season, league.id);
+        await updateMatchFromGame(gameId, league.id);
     }
 
     // Now that we have a result, close any open voting and open for this game
