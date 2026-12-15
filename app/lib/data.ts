@@ -841,6 +841,26 @@ export async function computeEloRatings(leagueId: number, season?: number) {
     return computeEloRatingsWithMode(leagueId, season, 'team');
 }
 
+/** Current Elo by player id for a season roster (Elo is computed from full league history). */
+export async function fetchPlayerElosById(
+    leagueId: number,
+    season: number,
+): Promise<Record<string, number>> {
+    const [ratings, players] = await Promise.all([
+        computeEloRatings(leagueId),
+        prisma.players.findMany({
+            where: { league_id: leagueId, season },
+            select: { id: true, name: true },
+        }),
+    ]);
+    const eloByName = new Map(ratings.map(r => [r.name, r.elo]));
+    const out: Record<string, number> = {};
+    for (const p of players) {
+        out[String(p.id)] = eloByName.get(p.name) ?? ELO_INITIAL;
+    }
+    return out;
+}
+
 /** Each player's expected score vs the opposing team's average Elo (same K and margin rules). */
 export async function computeEloRatingsVsOpponentAvg(leagueId: number, season?: number) {
     return computeEloRatingsWithMode(leagueId, season, 'opponentAvg');

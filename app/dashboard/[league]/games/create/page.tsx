@@ -1,5 +1,5 @@
 import { createGame, createPlayerInline } from "@/app/lib/actions";
-import { fetchPlayersNames, getLeagueBySlug } from "@/app/lib/data";
+import { fetchPlayerElosById, fetchPlayersNames, getLeagueBySlug } from "@/app/lib/data";
 import { fetchActiveTournamentMatches } from "@/app/lib/tournament";
 import GameForm from "@/app/components/GameForm";
 import { notFound } from "next/navigation";
@@ -9,9 +9,10 @@ export default async function Page({ params }: { params: Promise<{ league: strin
     const league = await getLeagueBySlug(leagueSlug);
     if (!league) notFound();
 
-    const [players, tournamentMatches] = await Promise.all([
+    const [players, tournamentMatches, playerElos] = await Promise.all([
         fetchPlayersNames(league.current_season, league.id),
-        fetchActiveTournamentMatches(league.id)
+        fetchActiveTournamentMatches(league.id),
+        fetchPlayerElosById(league.id, league.current_season),
     ]);
 
     const pendingMatches = tournamentMatches.filter(match => !match.game_id);
@@ -39,6 +40,8 @@ export default async function Page({ params }: { params: Promise<{ league: strin
             onCreatePlayer={createPlayerWithLeague}
             tournamentMatches={tournamentOptions}
             leagueSlug={leagueSlug}
+            leagueId={league.id}
+            playerElos={playerElos}
         />
     );
 }
