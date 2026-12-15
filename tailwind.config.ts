@@ -11,6 +11,14 @@ export default {
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
+        surface: "var(--surface)",
+        "surface-elevated": "var(--surface-elevated)",
+        accent: "var(--accent)",
+        muted: "var(--muted)",
+      },
+      boxShadow: {
+        glow: "0 0 24px var(--glow)",
+        card: "0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)",
       },
     },
   },

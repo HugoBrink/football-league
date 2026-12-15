@@ -10,11 +10,12 @@ import {
 } from "@/app/lib/tournament";
 import { getLeagueBySlug } from "@/app/lib/data";
 import { auth } from "@/auth";
+import { requireAdmin } from "@/app/lib/authz";
 import { revalidatePath } from "next/cache";
 
 export async function createTournamentBracket(leagueSlug: string, playerIds: string[], cupName: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
     const league = await getLeagueBySlug(leagueSlug);
     if (!league) throw new Error('League not found');
 
@@ -34,7 +35,7 @@ export async function createTournamentBracket(leagueSlug: string, playerIds: str
 
 export async function createNewCupAction(leagueSlug: string, name: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
     const league = await getLeagueBySlug(leagueSlug);
     if (!league) throw new Error('League not found');
 
@@ -49,7 +50,7 @@ export async function addPlayersToCupAction(
     preserveDraw: boolean,
 ) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
     const league = await getLeagueBySlug(leagueSlug);
     if (!league) throw new Error('League not found');
 
@@ -62,7 +63,7 @@ export async function addPlayersToCupAction(
 
 export async function clearTournamentAction(leagueSlug: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
     const league = await getLeagueBySlug(leagueSlug);
     if (!league) throw new Error('League not found');
 

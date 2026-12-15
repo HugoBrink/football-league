@@ -1,5 +1,6 @@
 'use client'
 
+import PlayerLink from '@/app/components/PlayerLink'
 import { useMemo, useState } from 'react'
 
 type PairStats = {
@@ -25,11 +26,12 @@ type Props = {
     allPairs: PairStats[]
     allVsStats: VsEntry[]
     playerNames: string[]
+    leagueSlug: string
 }
 
 function WinRateBar({ rate, className }: { rate: number; className?: string }) {
     return (
-        <div className={`h-2 bg-gray-100 rounded-full w-full max-w-[80px] ${className ?? ''}`}>
+        <div className={`h-2 bg-white/10 rounded-full w-full max-w-[80px] ${className ?? ''}`}>
             <div
                 className={`h-2 rounded-full ${rate >= 0.5 ? 'bg-green-400' : 'bg-red-300'}`}
                 style={{ width: `${rate * 100}%` }}
@@ -38,7 +40,7 @@ function WinRateBar({ rate, className }: { rate: number; className?: string }) {
     )
 }
 
-export default function PartnershipsRivalries({ allPairs, allVsStats, playerNames }: Props) {
+export default function PartnershipsRivalries({ allPairs, allVsStats, playerNames, leagueSlug }: Props) {
     const [minTogether, setMinTogether] = useState(3)
     const [minAgainst, setMinAgainst] = useState(3)
 
@@ -88,9 +90,9 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
     return (
         <div className="space-y-6">
             {/* Filters */}
-            <div className="flex flex-wrap gap-4 items-center bg-gray-50 rounded-lg p-3">
+            <div className="filter-bar gap-4">
                 <div className="flex items-center gap-2 text-sm">
-                    <label htmlFor="min-together" className="text-gray-600 whitespace-nowrap">Min. jogos juntos:</label>
+                    <label htmlFor="min-together" className="text-muted whitespace-nowrap">Min. jogos juntos:</label>
                     <input
                         id="min-together"
                         type="number"
@@ -98,11 +100,11 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
                         max={20}
                         value={minTogether}
                         onChange={e => setMinTogether(Math.max(1, Number(e.target.value)))}
-                        className="w-16 px-2 py-1 border rounded text-center text-sm"
+                        className="w-16 px-2 py-1 text-center text-sm"
                     />
                 </div>
                 <div className="flex items-center gap-2 text-sm">
-                    <label htmlFor="min-against" className="text-gray-600 whitespace-nowrap">Min. jogos contra:</label>
+                    <label htmlFor="min-against" className="text-muted whitespace-nowrap">Min. jogos contra:</label>
                     <input
                         id="min-against"
                         type="number"
@@ -110,7 +112,7 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
                         max={20}
                         value={minAgainst}
                         onChange={e => setMinAgainst(Math.max(1, Number(e.target.value)))}
-                        className="w-16 px-2 py-1 border rounded text-center text-sm"
+                        className="w-16 px-2 py-1 text-center text-sm"
                     />
                 </div>
             </div>
@@ -128,9 +130,9 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
                                 <div key={`${p.playerA}-${p.playerB}`} className="flex items-center gap-2 text-sm">
                                     <span className="text-gray-400 font-mono w-5 text-right">{i + 1}.</span>
                                     <div className="flex-1 min-w-0">
-                                        <span className="font-medium">{p.playerA}</span>
+                                        <PlayerLink name={p.playerA} leagueSlug={leagueSlug} size="xs" />
                                         <span className="text-gray-400 mx-1">&</span>
-                                        <span className="font-medium">{p.playerB}</span>
+                                        <PlayerLink name={p.playerB} leagueSlug={leagueSlug} size="xs" />
                                     </div>
                                     <WinRateBar rate={p.togetherWinRate} />
                                     <span className="text-green-600 font-semibold w-12 text-right">
@@ -157,9 +159,9 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
                                 <div key={`${p.playerA}-${p.playerB}`} className="flex items-center gap-2 text-sm">
                                     <span className="text-gray-400 font-mono w-5 text-right">{i + 1}.</span>
                                     <div className="flex-1 min-w-0">
-                                        <span className="font-medium">{p.playerA}</span>
+                                        <PlayerLink name={p.playerA} leagueSlug={leagueSlug} size="xs" />
                                         <span className="text-gray-400 mx-1">&</span>
-                                        <span className="font-medium">{p.playerB}</span>
+                                        <PlayerLink name={p.playerB} leagueSlug={leagueSlug} size="xs" />
                                     </div>
                                     <WinRateBar rate={p.togetherWinRate} />
                                     <span className="text-red-500 font-semibold w-12 text-right">
@@ -186,9 +188,9 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
                                 <div key={`${r.player}-${r.opponent}`} className="flex items-center gap-2 text-sm">
                                     <span className="text-gray-400 font-mono w-5 text-right">{i + 1}.</span>
                                     <div className="flex-1 min-w-0">
-                                        <span className="font-medium">{r.player}</span>
+                                        <PlayerLink name={r.player} leagueSlug={leagueSlug} size="xs" />
                                         <span className="text-gray-400 mx-1">vs</span>
-                                        <span className="text-gray-500">{r.opponent}</span>
+                                        <PlayerLink name={r.opponent} leagueSlug={leagueSlug} size="xs" />
                                     </div>
                                     <WinRateBar rate={r.winRate} />
                                     <span className="text-green-600 font-semibold w-12 text-right">
@@ -215,9 +217,9 @@ export default function PartnershipsRivalries({ allPairs, allVsStats, playerName
                                 <div key={`${r.player}-${r.opponent}`} className="flex items-center gap-2 text-sm">
                                     <span className="text-gray-400 font-mono w-5 text-right">{i + 1}.</span>
                                     <div className="flex-1 min-w-0">
-                                        <span className="font-medium">{r.player}</span>
+                                        <PlayerLink name={r.player} leagueSlug={leagueSlug} size="xs" />
                                         <span className="text-gray-400 mx-1">vs</span>
-                                        <span className="text-red-400">{r.opponent}</span>
+                                        <PlayerLink name={r.opponent} leagueSlug={leagueSlug} size="xs" className="text-red-300" />
                                     </div>
                                     <WinRateBar rate={r.winRate} />
                                     <span className="text-red-500 font-semibold w-12 text-right">

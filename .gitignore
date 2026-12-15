@@ -39,5 +39,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+/public/uploads/players/*
+!/public/uploads/players/.gitkeep
+
 .vercel
 .env*.local

@@ -40,14 +40,14 @@ export default async function Players({ searchParams }: { searchParams: Promise<
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-semibold">{league.name} — Season {season} — Destaques</h2>
-                    <p className="text-sm text-gray-600">Estatisticas calculadas a partir de vitorias, pontos e goal difference.</p>
+                    <h2 className="page-title">{league.name} — Season {season}</h2>
+                    <p className="text-sm text-muted">Destaques a partir de vitórias, pontos e goal difference.</p>
                 </div>
                 <SeasonSelect season={season} seasons={seasonsList} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Maior Streak sem perder</h3>
                     {bestUnbeaten ? (
                         <div className="mt-2">
@@ -62,7 +62,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     ) : <div className="mt-2 text-gray-600">Sem dados</div>}
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Maior Streak de Derrotas</h3>
                     {worstLosing ? (
                         <div className="mt-2">
@@ -77,7 +77,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     ) : <div className="mt-2 text-gray-600">Sem dados</div>}
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Ironman — Mais Jogos</h3>
                     {seasonStats.byGamesPlayed[0] ? (
                         <div className="mt-2">
@@ -87,7 +87,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     ) : <div className="mt-2 text-gray-600">Sem dados</div>}
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Mais vezes Capitao</h3>
                     {seasonStats.byCaptainGames[0] ? (
                         <div className="mt-2">
@@ -99,7 +99,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Mais Pontos</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {topByPoints.map((p) => (
@@ -111,7 +111,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Mais Vitorias</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {topByWins.map((p) => (
@@ -123,7 +123,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Melhor Goal Diff</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {topByGoalsDiff.map((p) => (
@@ -135,7 +135,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Pior Goal Diff</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {seasonStats.byWorstGD.slice(0, 5).map(e => (
@@ -147,7 +147,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Melhor Win Rate</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {seasonStats.byWinRate.slice(0, 5).map(e => (
@@ -159,7 +159,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Top Capitaes</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {seasonStats.byCaptainGames.slice(0, 5).map(e => (
@@ -171,7 +171,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Forma (Ultimos 5)</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {seasonStats.byFormLast5.slice(0, 5).map(e => (
@@ -183,7 +183,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Goleadas a favor ({'>='}3)</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {seasonStats.byBlowoutWins.slice(0, 5).map(e => (
@@ -195,7 +195,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     </ol>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="card p-4">
                     <h3 className="font-semibold text-center">Goleadas contra ({'>='}3)</h3>
                     <ol className="mt-2 list-decimal list-inside space-y-1">
                         {seasonStats.byBlowoutLosses.slice(0, 5).map(e => (
@@ -214,7 +214,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                     <h3 className="text-lg font-semibold mt-2">Recordes de Jogos</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {seasonStats.mostUnbalancedGames.length > 0 && (
-                            <div className="rounded-lg border p-4">
+                            <div className="card p-4">
                                 <h3 className="font-semibold text-center">⚖️ Jogos Mais Desequilibrados</h3>
                                 <div className="mt-2 space-y-2">
                                     {seasonStats.mostUnbalancedGames.slice(0, 5).map(g => (
@@ -245,7 +245,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                         )}
 
                         {seasonStats.biggestUpsets.length > 0 && (
-                            <div className="rounded-lg border p-4">
+                            <div className="card p-4">
                                 <h3 className="font-semibold text-center">🔥 Maiores Upsets</h3>
                                 <p className="text-xs text-gray-400 text-center">Underdog ganhou</p>
                                 <div className="mt-2 space-y-2">
@@ -284,12 +284,12 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                 <>
                     <h3 className="text-lg font-semibold mt-2">Prémios MVP (votação)</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                        <div className="rounded-lg border p-4">
+                        <div className="card p-4">
                             <h3 className="font-semibold text-center">⭐ Melhor em Campo</h3>
                             <ol className="mt-2 list-decimal list-inside space-y-1">
                                 {mvpStats.bestPlayer.slice(0, 5).map(e => (
                                     <li key={e.name} className="flex justify-between">
-                                        <span>{e.name}</span>
+                                        <PlayerLink name={e.name} leagueSlug={league.slug} size="xs" />
                                         <span className="text-gray-600">{e.count}x</span>
                                     </li>
                                 ))}
@@ -297,12 +297,12 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                             {mvpStats.bestPlayer.length === 0 && <p className="mt-2 text-gray-400 text-sm">Sem dados</p>}
                         </div>
 
-                        <div className="rounded-lg border p-4">
+                        <div className="card p-4">
                             <h3 className="font-semibold text-center">⚡ Maior Desequilibrador</h3>
                             <ol className="mt-2 list-decimal list-inside space-y-1">
                                 {mvpStats.disruptor.slice(0, 5).map(e => (
                                     <li key={e.name} className="flex justify-between">
-                                        <span>{e.name}</span>
+                                        <PlayerLink name={e.name} leagueSlug={league.slug} size="xs" />
                                         <span className="text-gray-600">{e.count}x</span>
                                     </li>
                                 ))}
@@ -310,12 +310,12 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                             {mvpStats.disruptor.length === 0 && <p className="mt-2 text-gray-400 text-sm">Sem dados</p>}
                         </div>
 
-                        <div className="rounded-lg border p-4">
+                        <div className="card p-4">
                             <h3 className="font-semibold text-center">🧱 Maior Muralha</h3>
                             <ol className="mt-2 list-decimal list-inside space-y-1">
                                 {mvpStats.wall.slice(0, 5).map(e => (
                                     <li key={e.name} className="flex justify-between">
-                                        <span>{e.name}</span>
+                                        <PlayerLink name={e.name} leagueSlug={league.slug} size="xs" />
                                         <span className="text-gray-600">{e.count}x</span>
                                     </li>
                                 ))}
@@ -323,12 +323,12 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                             {mvpStats.wall.length === 0 && <p className="mt-2 text-gray-400 text-sm">Sem dados</p>}
                         </div>
 
-                        <div className="rounded-lg border p-4">
+                        <div className="card p-4">
                             <h3 className="font-semibold text-center">⚽ Melhor Golo</h3>
                             <ol className="mt-2 list-decimal list-inside space-y-1">
                                 {mvpStats.bestGoal.slice(0, 5).map(e => (
                                     <li key={e.name} className="flex justify-between">
-                                        <span>{e.name}</span>
+                                        <PlayerLink name={e.name} leagueSlug={league.slug} size="xs" />
                                         <span className="text-gray-600">{e.count}x</span>
                                     </li>
                                 ))}

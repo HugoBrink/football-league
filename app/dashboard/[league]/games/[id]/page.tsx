@@ -13,6 +13,8 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
+import { isAdmin } from "@/app/lib/authz";
+import PlayerLink from "@/app/components/PlayerLink";
 
 export default async function Page({ params }: { params: Promise<{ id: string; league: string }> }) {
     const { id, league: leagueSlug } = await params;
@@ -49,21 +51,22 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
 
     const voterSet = new Set(voters);
     const paidSet = new Set(paidPlayers);
+    const admin = isAdmin(session);
 
     return (
         <div className="w-full flex flex-col items-center gap-2">
-            <div className="w-full sm:w-fit flex flex-row items-center justify-center bg-gray-800 p-4 rounded-md text-white">
+            <div className="w-full sm:w-fit flex flex-row items-center justify-center card px-6 py-4">
                 <Link href={`/dashboard/${leagueSlug}/games`} className="mr-4">
                     <ArrowLeft className="w-4 h-4" />
                 </Link>
                 <h1>Jogo #{game.numero}</h1>
             </div>
-            <p className="text-gray-600 text-sm">Data: {new Date(game.date).toLocaleDateString('pt-PT')}</p>
+            <p className="text-muted text-sm">Data: {new Date(game.date).toLocaleDateString('pt-PT')}</p>
 
             {hasResult ? (
                 <p className="text-xl font-bold">{game.brancos_score} - {game.pretos_score}</p>
             ) : (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-amber-700 text-sm font-medium">
+                <div className="card-subtle border-amber-500/30 px-4 py-2 text-amber-300/90 text-sm font-medium">
                     ⏳ Resultado por adicionar
                 </div>
             )}
@@ -82,22 +85,22 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                         </div>
                         <div className="flex gap-4">
                             {[
-                                { label: 'Brancos', players: teamsWithElo.brancos, avg: teamsWithElo.brancosAvg, bg: 'bg-gray-100' },
-                                { label: 'Pretos', players: teamsWithElo.pretos, avg: teamsWithElo.pretosAvg, bg: 'bg-gray-800 text-white' },
+                                { label: 'Brancos', players: teamsWithElo.brancos, avg: teamsWithElo.brancosAvg, bg: 'team-brancos rounded-t-xl' },
+                                { label: 'Pretos', players: teamsWithElo.pretos, avg: teamsWithElo.pretosAvg, bg: 'team-pretos rounded-t-xl' },
                             ].map(team => (
                                 <div key={team.label} className="flex-1 min-w-0">
                                     <div className={`text-center rounded-t-lg py-2 px-3 ${team.bg}`}>
                                         <div className="font-bold text-sm">{team.label}</div>
                                         <div className="text-xs mt-1 opacity-70">Elo médio: {team.avg}</div>
                                     </div>
-                                    <div className="border border-t-0 rounded-b-lg divide-y">
+                                    <div className="card-subtle border-t-0 rounded-t-none divide-y divide-white/[0.06]">
                                         {team.players.map(p => (
                                             <div key={p.name} className="flex items-center gap-2 px-3 py-2 text-sm">
-                                                <span className="flex-1 font-medium">
-                                                    {p.name}
-                                                    {p.isCaptain && <span className="ml-1 text-xs text-yellow-600">©</span>}
+                                                <span className="flex-1 min-w-0 flex items-center gap-1 flex-wrap">
+                                                    <PlayerLink name={p.name} leagueSlug={leagueSlug} size="xs" />
+                                                    {p.isCaptain && <span className="text-xs text-amber-400/90">©</span>}
                                                 </span>
-                                                <span className="text-xs text-gray-500 tabular-nums">{p.elo}</span>
+                                                <span className="text-xs text-muted tabular-nums">{p.elo}</span>
                                                 {voterSet.has(p.name) && <span title="Votou" className="text-xs">🗳️</span>}
                                                 {paidSet.has(p.name) && <span title="Pagou 5.90€" className="text-xs">💰</span>}
                                             </div>
@@ -109,7 +112,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                     </div>
                     <EloSimulation brancosAvg={teamsWithElo.brancosAvg} pretosAvg={teamsWithElo.pretosAvg} />
 
-                    {session?.user && (
+                    {admin && (
                         <div className="mt-4">
                             <AddResultForm gameId={gameId} leagueSlug={leagueSlug} />
                         </div>
@@ -125,6 +128,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                         opponentSnapshot={eloSnapshotOpponent}
                         voterSet={voterSet}
                         paidSet={paidSet}
+                        leagueSlug={leagueSlug}
                     />
                 </div>
             )}
@@ -132,8 +136,8 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
             {/* Cup matches detected */}
             {cupMatches.length > 0 && (
                 <div className="w-full max-w-2xl mx-auto mt-3">
-                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 space-y-2">
-                        <h4 className="text-sm font-semibold text-yellow-800 flex items-center gap-1.5">
+                    <div className="card-subtle border-yellow-500/25 p-3 space-y-2">
+                        <h4 className="text-sm font-semibold text-yellow-300/90 flex items-center gap-1.5">
                             🏆 {!hasResult ? 'Jogos da Taça neste jogo' : 'Jogos da Taça decididos'}
                         </h4>
                         {cupMatches.map(cm => {
@@ -141,16 +145,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                             const roundName = getRoundName(cm.round, totalRounds);
                             return (
                                 <div key={cm.matchId} className="flex items-center gap-2 text-sm">
-                                    <span className="text-xs font-medium text-yellow-600 bg-yellow-100 rounded px-1.5 py-0.5">
+                                    <span className="text-xs font-medium text-yellow-200/90 bg-yellow-500/15 rounded-lg px-2 py-0.5">
                                         {roundName}
                                     </span>
-                                    <span className={cm.player1Team === 'brancos' ? 'text-gray-600' : 'text-gray-900 font-medium'}>
-                                        {cm.player1Name}
-                                    </span>
-                                    <span className="text-yellow-500 font-bold text-xs">vs</span>
-                                    <span className={cm.player2Team === 'brancos' ? 'text-gray-600' : 'text-gray-900 font-medium'}>
-                                        {cm.player2Name}
-                                    </span>
+                                    <PlayerLink name={cm.player1Name} leagueSlug={leagueSlug} size="xs" />
+                                    <span className="text-yellow-500/80 font-bold text-xs">vs</span>
+                                    <PlayerLink name={cm.player2Name} leagueSlug={leagueSlug} size="xs" />
                                 </div>
                             );
                         })}
@@ -162,8 +162,8 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
             )}
 
             {/* Admin: Payment management */}
-            {session?.user && playerNames.length > 0 && (
-                <div className="w-full max-w-md mx-auto mt-4 rounded-lg border p-4 space-y-3">
+            {admin && playerNames.length > 0 && (
+                <div className="w-full max-w-md mx-auto mt-4 card p-4 space-y-3">
                     <h3 className="font-semibold text-center text-sm">
                         💰 Pagamentos
                         <span className="ml-1 font-normal text-xs text-gray-400">
@@ -177,6 +177,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                                 gameId={gameId}
                                 playerName={name}
                                 isPaid={paidSet.has(name)}
+                                leagueSlug={leagueSlug}
                             />
                         ))}
                     </div>
@@ -184,14 +185,14 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
             )}
 
             <div className="w-full mt-4 pt-4 border-t">
-                <GameVoteResults gameId={gameId} gameNumero={game.numero} leagueId={league.id} showAdminControls={!!session?.user} />
+                <GameVoteResults gameId={gameId} gameNumero={game.numero} leagueId={league.id} leagueSlug={leagueSlug} showAdminControls={admin} />
             </div>
 
             <div className="w-full max-w-2xl mx-auto mt-4">
-                <GameComments gameId={gameId} comments={comments} isAdmin={!!session?.user} />
+                <GameComments gameId={gameId} comments={comments} isAdmin={admin} />
             </div>
 
-            {session?.user && (
+            {admin && (
                 <div className="flex gap-2 mt-2">
                     <DeleteGame game={game as Game} leagueSlug={leagueSlug} />
                     <EditGame game={game as Game} leagueSlug={leagueSlug} />

@@ -79,6 +79,42 @@ export async function fetchPlayerAllSeasons(name: string, leagueId: number) {
     });
 }
 
+/** Map key: `${leagueSlug}::${playerName}` → public photo URL */
+export async function fetchPlayerPhotoMap(): Promise<Record<string, string>> {
+    const [leagues, rows] = await Promise.all([
+        getAllLeagues(),
+        prisma.players.findMany({
+            where: { photo_url: { not: null } },
+            select: { name: true, league_id: true, photo_url: true },
+        }),
+    ]);
+    const slugByLeagueId = new Map(leagues.map(l => [l.id, l.slug]));
+    const map: Record<string, string> = {};
+    for (const row of rows) {
+        const slug = slugByLeagueId.get(row.league_id);
+        if (slug && row.photo_url) {
+            map[`${slug}::${row.name}`] = row.photo_url;
+        }
+    }
+    return map;
+}
+
+export async function fetchPlayerPhotoUrl(name: string, leagueId: number): Promise<string | null> {
+    const row = await prisma.players.findFirst({
+        where: { name, league_id: leagueId, photo_url: { not: null } },
+        select: { photo_url: true },
+    });
+    return row?.photo_url ?? null;
+}
+
+export async function fetchPlayerEmail(name: string, leagueId: number): Promise<string | null> {
+    const row = await prisma.players.findFirst({
+        where: { name, league_id: leagueId, email: { not: null } },
+        select: { email: true },
+    });
+    return row?.email ?? null;
+}
+
 export async function fetchPlayerMVPStats(playerName: string, leagueId: number) {
     const votes = await prisma.game_votes.findMany({
         where: {
@@ -1281,6 +1317,22 @@ export async function hasPlayerVoted(gameId: number, voterName: string) {
     return vote != null;
 }
 
+export async function fetchGameVoteForVoter(gameId: number, voterName: string) {
+    return prisma.game_votes.findUnique({
+        where: { game_id_voter_name: { game_id: gameId, voter_name: voterName } },
+    });
+}
+
+export function gameVoteHasBallots(vote: {
+    best_player: string | null;
+    disruptor: string | null;
+    wall: string | null;
+    best_goal: string | null;
+} | null): boolean {
+    if (!vote) return false;
+    return !!(vote.best_player || vote.disruptor || vote.wall || vote.best_goal);
+}
+
 export type VoteResults = {
     totalVotes: number;
     bestPlayer: { name: string; votes: number }[];
@@ -1303,8 +1355,10 @@ export async function fetchVoteResults(gameId: number): Promise<VoteResults> {
             .sort((a, b) => b.votes - a.votes);
     };
 
+    const ballotVotes = votes.filter(v => gameVoteHasBallots(v));
+
     return {
-        totalVotes: votes.length,
+        totalVotes: ballotVotes.length,
         bestPlayer: countField(v => v.best_player),
         disruptor: countField(v => v.disruptor),
         wall: countField(v => v.wall),
@@ -1477,9 +1531,15 @@ export async function fetchGameTeamsWithElo(gameId: number): Promise<GameTeamsIn
 export async function fetchVoterNames(gameId: number): Promise<string[]> {
     const votes = await prisma.game_votes.findMany({
         where: { game_id: gameId },
-        select: { voter_name: true },
+        select: {
+            voter_name: true,
+            best_player: true,
+            disruptor: true,
+            wall: true,
+            best_goal: true,
+        },
     });
-    return votes.map(v => v.voter_name);
+    return votes.filter(v => gameVoteHasBallots(v)).map(v => v.voter_name);
 }
 
 export async function fetchPaidPlayers(gameId: number): Promise<string[]> {

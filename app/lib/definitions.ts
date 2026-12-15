@@ -4,6 +4,7 @@ export type TeamSize = (typeof TEAM_SIZES)[number];
 export type Player = {
     id: any
     name: string
+    photo_url?: string | null
     points: number | null
     games: number | null
     wins: number | null
@@ -31,6 +32,7 @@ export type Game = {
 
 export type User = {
     id: any
+    user: string
     email: string
     password: string
 }

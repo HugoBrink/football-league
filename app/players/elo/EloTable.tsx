@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
-import Link from 'next/link'
+import PlayerLink from '@/app/components/PlayerLink'
 
 type HistoryPoint = { gameNum: number; elo: number; date: Date }
 
@@ -454,13 +454,13 @@ export default function EloTable({
     return (
         <div className="space-y-4">
             {/* ─── Controls ──────────────────────────────────── */}
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 bg-gray-50">
+            <div className="filter-bar">
                 {/* Season picker */}
                 <div className="flex items-center gap-2">
-                    <label className="text-sm text-gray-600 font-medium" htmlFor="eloSeason">Season</label>
+                    <label className="text-sm text-muted font-medium" htmlFor="eloSeason">Season</label>
                     <select
                         id="eloSeason"
-                        className="border rounded px-2 py-1 text-sm"
+                        className="text-sm py-1"
                         value={currentSeason != null ? String(currentSeason) : 'overall'}
                         onChange={e => onSeasonChange(e.target.value)}
                     >
@@ -471,14 +471,14 @@ export default function EloTable({
                     </select>
                 </div>
 
-                <div className="h-6 border-l border-gray-300 hidden sm:block" />
+                <div className="h-6 border-l border-white/10 hidden sm:block" />
 
                 {/* Sort */}
                 <div className="flex items-center gap-2">
-                    <label className="text-sm text-gray-600 font-medium" htmlFor="eloSort">Ordenar</label>
+                    <label className="text-sm text-muted font-medium" htmlFor="eloSort">Ordenar</label>
                     <select
                         id="eloSort"
-                        className="border rounded px-2 py-1 text-sm"
+                        className="text-sm py-1"
                         value={sortBy}
                         onChange={e => setSortBy(e.target.value as SortField)}
                     >
@@ -490,23 +490,23 @@ export default function EloTable({
                     </select>
                 </div>
 
-                <div className="h-6 border-l border-gray-300 hidden sm:block" />
+                <div className="h-6 border-l border-white/10 hidden sm:block" />
 
                 {/* Min games filter */}
                 <div className="flex items-center gap-2">
-                    <label className="text-sm text-gray-600 font-medium" htmlFor="minGames">Min jogos</label>
+                    <label className="text-sm text-muted font-medium" htmlFor="minGames">Min jogos</label>
                     <input
                         id="minGames"
                         type="number"
                         min={0}
                         max={50}
-                        className="border rounded px-2 py-1 text-sm w-16"
+                        className="text-sm py-1 w-16"
                         value={minGames}
                         onChange={e => setMinGames(Math.max(0, Number(e.target.value)))}
                     />
                 </div>
 
-                <div className="ml-auto text-xs text-gray-400">
+                <div className="ml-auto text-xs text-muted">
                     {filtered.length} jogador{filtered.length !== 1 ? 'es' : ''}
                 </div>
             </div>
@@ -514,8 +514,8 @@ export default function EloTable({
             {/* ─── Loading overlay ─────────────────────────────── */}
             <div className="relative">
             {isPending && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 rounded-lg">
-                    <div className="flex items-center gap-2 text-gray-500">
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--background)]/80 backdrop-blur-sm rounded-xl">
+                    <div className="flex items-center gap-2 text-muted">
                         <Loader2 className="h-5 w-5 animate-spin" />
                         <span className="text-sm font-medium">A carregar...</span>
                     </div>
@@ -528,21 +528,21 @@ export default function EloTable({
                     {/* 2nd place */}
                     <div className="text-center">
                         <div className="text-2xl">🥈</div>
-                        <Link href={`/players/${encodeURIComponent(filtered[1].name)}?league=${leagueSlug}`} className="font-semibold text-sm hover:text-blue-600 hover:underline">{filtered[1].name}</Link>
+                        <PlayerLink name={filtered[1].name} leagueSlug={leagueSlug} size="sm" className="justify-center" />
                         <div className="text-lg font-bold">{filtered[1].elo}</div>
                         <div className="bg-slate-300 rounded-t w-20 h-16" />
                     </div>
                     {/* 1st place */}
                     <div className="text-center">
                         <div className="text-3xl">🥇</div>
-                        <Link href={`/players/${encodeURIComponent(filtered[0].name)}?league=${leagueSlug}`} className="font-bold hover:text-blue-600 hover:underline">{filtered[0].name}</Link>
+                        <PlayerLink name={filtered[0].name} leagueSlug={leagueSlug} size="md" className="justify-center font-bold" />
                         <div className="text-xl font-bold text-yellow-600">{filtered[0].elo}</div>
                         <div className="bg-yellow-300 rounded-t w-20 h-24" />
                     </div>
                     {/* 3rd place */}
                     <div className="text-center">
                         <div className="text-2xl">🥉</div>
-                        <Link href={`/players/${encodeURIComponent(filtered[2].name)}?league=${leagueSlug}`} className="font-semibold text-sm hover:text-blue-600 hover:underline">{filtered[2].name}</Link>
+                        <PlayerLink name={filtered[2].name} leagueSlug={leagueSlug} size="sm" className="justify-center" />
                         <div className="text-lg font-bold">{filtered[2].elo}</div>
                         <div className="bg-amber-200 rounded-t w-20 h-12" />
                     </div>
@@ -550,9 +550,9 @@ export default function EloTable({
             )}
 
             {/* ─── Table ─────────────────────────────────────── */}
-            <div className="rounded-lg border overflow-hidden">
-                <table className="w-full text-sm">
-                    <thead className="bg-gray-50">
+            <div className="data-table-wrap overflow-hidden">
+                <table className="data-table">
+                    <thead>
                         <tr>
                             <th className="px-3 py-2 text-left">#</th>
                             <th className="px-3 py-2 text-left">Jogador</th>
@@ -615,24 +615,20 @@ export default function EloTable({
                             return (
                                 <Fragment key={r.id}>
                                     <tr
-                                        className="border-t hover:bg-gray-50 cursor-pointer transition-colors"
+                                        className="cursor-pointer transition-colors hover:bg-white/[0.03]"
                                         onClick={() => setExpanded(isExpanded ? null : r.id)}
                                     >
                                         <td className="px-3 py-2 font-mono text-gray-500">{idx + 1}</td>
                                         <td className="px-3 py-2">
                                             <div className="flex items-center gap-2">
-                                                <Link
-                                                    href={`/players/${encodeURIComponent(r.name)}?league=${leagueSlug}`}
-                                                    className="font-medium hover:text-blue-600 hover:underline"
-                                                    onClick={e => e.stopPropagation()}
-                                                >
-                                                    {r.name}
-                                                </Link>
+                                                <span onClick={e => e.stopPropagation()}>
+                                                    <PlayerLink name={r.name} leagueSlug={leagueSlug} size="xs" />
+                                                </span>
                                                 <span className={`text-xs font-mono ${diff >= 0 ? 'text-green-600' : 'text-red-500'}`}>
                                                     {diff >= 0 ? '+' : ''}{diff}
                                                 </span>
                                             </div>
-                                            <div className="mt-1 h-1 bg-gray-100 rounded-full w-full max-w-[200px]">
+                                            <div className="mt-1 h-1 bg-white/10 rounded-full w-full max-w-[200px]">
                                                 <div
                                                     className={`h-1 rounded-full ${diff >= 0 ? 'bg-green-400' : 'bg-red-300'}`}
                                                     style={{ width: `${barWidth}%` }}

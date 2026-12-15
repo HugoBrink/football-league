@@ -10,6 +10,7 @@ type Props = {
     opponentSnapshot: GameEloSnapshot
     voterSet?: Set<string>
     paidSet?: Set<string>
+    leagueSlug: string
 }
 
 export default function GameEloBreakdownSwitch({
@@ -17,6 +18,7 @@ export default function GameEloBreakdownSwitch({
     opponentSnapshot,
     voterSet,
     paidSet,
+    leagueSlug,
 }: Props) {
     const [mode, setMode] = useState<'team' | 'opponentAvg'>('team')
     const snapshot = mode === 'team' ? teamSnapshot : opponentSnapshot
@@ -31,6 +33,7 @@ export default function GameEloBreakdownSwitch({
                 voterSet={voterSet}
                 paidSet={paidSet}
                 mode={mode}
+                leagueSlug={leagueSlug}
             />
         </div>
     )

@@ -3,27 +3,137 @@
 @tailwind utilities;
 
 :root {
-  --background: #e5e7eb;
-  --foreground: #171717;
+  --background: #0a0e14;
+  --background-subtle: #0f1419;
+  --foreground: #e8edf4;
+  --muted: #8b9cb3;
+  --border: rgba(255, 255, 255, 0.08);
+  --surface: #121a24;
+  --surface-elevated: #1a2433;
+  --accent: #3d8bfd;
+  --accent-soft: rgba(61, 139, 253, 0.15);
+  --glow: rgba(61, 139, 253, 0.35);
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background-image:
+    radial-gradient(ellipse 90% 60% at 0% 0%, rgba(59, 130, 246, 0.14), transparent 50%),
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(16, 185, 129, 0.1), transparent 45%),
+    radial-gradient(ellipse 80% 50% at 50% 100%, rgba(139, 92, 246, 0.08), transparent);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  min-height: 100vh;
 }
 
 h1 {
-  font-size: 24px;
-  font-weight: bold;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/[0.08] bg-[var(--surface-elevated)] shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.05)];
+  }
+
+  .card-subtle {
+    @apply rounded-xl border border-white/[0.06] bg-[var(--surface)] shadow-[0_4px_24px_rgba(0,0,0,0.25)];
+  }
+
+  .page-title {
+    @apply text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)];
+  }
+
+  .text-muted {
+    color: var(--muted);
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_14px_var(--glow)] transition hover:brightness-110 active:scale-[0.98];
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium transition hover:bg-white/10;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-white/10 bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)];
+  }
+
+  .nav-shell {
+    @apply bg-[#0c1018]/95 backdrop-blur-xl border-r border-white/[0.06] shadow-[4px_0_24px_rgba(0,0,0,0.3)];
+  }
+
+  .mobile-header {
+    @apply sticky top-0 z-30 nav-shell text-white flex items-center justify-between px-4 py-3;
+  }
+
+  .data-table-wrap {
+    @apply card overflow-hidden;
+  }
+
+  .data-table {
+    @apply min-w-full text-sm;
+  }
+
+  .data-table thead {
+    @apply bg-white/[0.03] text-left text-xs uppercase tracking-wider text-[var(--muted)];
+  }
+
+  .data-table tbody tr {
+    @apply border-b border-white/[0.06] transition hover:bg-white/[0.02];
+  }
+
+  .data-table tbody tr:last-child {
+    @apply border-b-0;
+  }
+
+  .team-brancos {
+    @apply bg-white/10 text-white;
+  }
+
+  .team-pretos {
+    @apply bg-zinc-900/80 text-white border border-white/10;
+  }
+
+  .filter-bar {
+    @apply flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.08] bg-[var(--surface)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)];
+  }
+
+  .shimmer {
+    @apply animate-pulse rounded bg-white/10;
+  }
+
+  .segmented-control {
+    @apply inline-flex gap-0.5 rounded-xl border border-white/10 bg-white/[0.04] p-0.5;
+  }
+
+  .inner-table {
+    @apply w-full text-xs rounded-xl border border-white/[0.08] overflow-hidden bg-[var(--surface-elevated)];
+  }
+
+  .inner-table thead {
+    @apply bg-white/[0.04] text-[var(--muted)] text-left;
+  }
+
+  .inner-table tbody tr {
+    @apply border-b border-white/[0.06] transition hover:bg-white/[0.02];
+  }
+
+  .inner-table tbody tr:last-child {
+    @apply border-b-0;
+  }
 }
 
 input,
-select {
-  border: 2px solid #e0e0e0;
-  border-radius: 5px;
-  padding: 5px;
-  color: black;
+select,
+textarea {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--foreground);
+  background: var(--surface);
 }
 
 .mobile-row {
@@ -33,13 +143,12 @@ select {
   padding-left: 1rem;
   padding-right: 1rem;
   justify-content: center;
-  font-weight: 500;
-  font-weight: bold;
+  font-weight: 600;
 
   @media (min-width: 640px) {
     display: block;
-    padding-top: 1.25rem;
-    padding-bottom: 1.25rem;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
     min-width: 0;
   }
 }

@@ -1,4 +1,5 @@
 import { fetchVoteResults, fetchVotingSession } from "@/app/lib/data";
+import PlayerLink from "@/app/components/PlayerLink";
 import Link from "next/link";
 import CloseVotingButton from "./CloseVotingButton";
 import OpenVotingButton from "./OpenVotingButton";
@@ -8,17 +9,18 @@ type Props = {
     gameId: number;
     gameNumero: number;
     leagueId?: number;
+    leagueSlug?: string;
     showAdminControls?: boolean;
 };
 
-export default async function GameVoteResults({ gameId, gameNumero, leagueId, showAdminControls }: Props) {
+export default async function GameVoteResults({ gameId, gameNumero, leagueId, leagueSlug, showAdminControls }: Props) {
     const session = await fetchVotingSession(gameId);
 
     // No session at all — admin can open one
     if (!session) {
         if (showAdminControls && leagueId) {
             return (
-                <div className="w-full max-w-md mx-auto rounded-lg border p-4 text-center space-y-2">
+                <div className="w-full max-w-md mx-auto card p-4 text-center space-y-2">
                     <p className="text-xs text-gray-400">Sem votação para este jogo.</p>
                     <OpenVotingButton gameId={gameId} leagueId={leagueId} />
                 </div>
@@ -32,7 +34,7 @@ export default async function GameVoteResults({ gameId, gameNumero, leagueId, sh
 
     if (isOpen) {
         return (
-            <div className="w-full max-w-md mx-auto rounded-lg border p-4 space-y-3">
+            <div className="w-full max-w-md mx-auto card p-4 space-y-3">
                 <h3 className="font-semibold text-center text-sm">Votação MVP</h3>
                 <div className="text-center space-y-2">
                     <p className="text-sm text-amber-600 font-medium">🗳️ Votação em curso…</p>
@@ -84,8 +86,9 @@ export default async function GameVoteResults({ gameId, gameNumero, leagueId, sh
                                 <div className="space-y-0.5">
                                     {cat.data.slice(0, 3).map((entry, i) => (
                                         <div key={entry.name} className="flex items-center gap-1 text-xs">
-                                            <span className={i === 0 ? 'font-semibold' : 'text-gray-500'}>
-                                                {i === 0 ? '🏆 ' : `${i + 1}. `}{entry.name}
+                                            <span className={`flex items-center gap-1 min-w-0 ${i === 0 ? 'font-semibold' : ''}`}>
+                                                <span className="shrink-0">{i === 0 ? '🏆 ' : `${i + 1}. `}</span>
+                                                <PlayerLink name={entry.name} leagueSlug={leagueSlug} size="xs" />
                                             </span>
                                             <span className="text-gray-400 ml-auto">{entry.votes}</span>
                                         </div>

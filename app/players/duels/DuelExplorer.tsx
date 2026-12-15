@@ -1,5 +1,6 @@
 'use client'
 
+import PlayerLink from '@/app/components/PlayerLink';
 import { useMemo, useState } from 'react';
 
 type PlayerOption = { id: string; name: string }
@@ -17,11 +18,14 @@ type GameDTO = {
 type Props = {
     players: PlayerOption[]
     games: GameDTO[]
+    leagueSlug: string
 }
 
-export default function DuelExplorer({ players, games }: Props) {
+export default function DuelExplorer({ players, games, leagueSlug }: Props) {
     const [a, setA] = useState<string>('')
     const [b, setB] = useState<string>('')
+    const nameA = players.find(p => String(p.id) === String(a))?.name ?? 'A'
+    const nameB = players.find(p => String(p.id) === String(b))?.name ?? 'B'
 
     const stats = useMemo(() => {
         if (!a || !b || a === b) return null
@@ -187,28 +191,32 @@ export default function DuelExplorer({ players, games }: Props) {
                     <div className="rounded-lg border p-4">
                         <h3 className="font-semibold text-center">Um contra o outro</h3>
                         <div className="mt-2 text-gray-700">Jogos contra: {stats.againstGames}</div>
-                        <div className="text-gray-700">{players.find(p => String(p.id) === String(a))?.name ?? 'A'} venceu {players.find(p => String(p.id) === String(b))?.name ?? 'B'}: {stats.winsAAgainstB}</div>
-                        <div className="text-gray-700">{players.find(p => String(p.id) === String(b))?.name ?? 'B'} venceu {players.find(p => String(p.id) === String(a))?.name ?? 'A'}: {stats.winsBAgainstA}</div>
+                        <div className="flex flex-wrap items-center gap-1 text-sm mt-2">
+                            <PlayerLink name={nameA} leagueSlug={leagueSlug} size="xs" /> venceu <PlayerLink name={nameB} leagueSlug={leagueSlug} size="xs" />: {stats.winsAAgainstB}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1 text-sm">
+                            <PlayerLink name={nameB} leagueSlug={leagueSlug} size="xs" /> venceu <PlayerLink name={nameA} leagueSlug={leagueSlug} size="xs" />: {stats.winsBAgainstA}
+                        </div>
                         </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     <div className="rounded-lg border p-4">
-                        <h3 className="font-semibold text-center">Mais companheiro de {players.find(p => String(p.id) === String(a))?.name ?? 'A'}</h3>
+                        <h3 className="font-semibold text-center flex flex-wrap justify-center items-center gap-1">Mais companheiro de <PlayerLink name={nameA} leagueSlug={leagueSlug} size="xs" /></h3>
                         <ol className="mt-2 list-decimal list-inside space-y-1">
                             {stats.teammateRanks.slice(0, 5).map(t => (
                                 <li key={t.id} className="flex justify-between">
-                                    <span>{t.name}</span>
+                                    <PlayerLink name={t.name} leagueSlug={leagueSlug} size="xs" />
                                     <span className="text-gray-600">{t.count}</span>
                                 </li>
                             ))}
                         </ol>
                     </div>
                     <div className="rounded-lg border p-4">
-                        <h3 className=" font-semibold text-center">Mais companheiro de {players.find(p => String(p.id) === String(b))?.name ?? 'B'}</h3>
+                        <h3 className="font-semibold text-center flex flex-wrap justify-center items-center gap-1">Mais companheiro de <PlayerLink name={nameB} leagueSlug={leagueSlug} size="xs" /></h3>
                         <ol className="mt-2 list-decimal list-inside space-y-1">
                             {stats.teammateRanksB.slice(0, 5).map(t => (
                                 <li key={t.id} className="flex justify-between">
-                                    <span>{t.name}</span>
+                                    <PlayerLink name={t.name} leagueSlug={leagueSlug} size="xs" />
                                     <span className="text-gray-600">{t.count}</span>
                                 </li>
                             ))}
