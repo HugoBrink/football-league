@@ -1,6 +1,7 @@
 'use client';
 
-import { Star, X, Minus, Plus, ArrowLeft, Search, UserPlus, ClipboardPaste } from 'lucide-react';
+import { Star, X, Minus, Plus, ArrowLeft, Search, UserPlus, ClipboardPaste, Scale } from 'lucide-react';
+import { balanceTeamsByElo, pickCaptainsByElo } from '@/app/lib/teamBalancer';
 import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import PasteTeams from './PasteTeams';
@@ -22,6 +23,7 @@ type Props = {
     tournamentMatches?: TournamentMatchOption[];
     leagueSlug?: string;
     leagueId?: number;
+    playerElos?: Record<string, number>;
     initialData?: {
         date: string;
         brancosCaptain: string | null;
@@ -58,7 +60,16 @@ const ROUND_LABELS: Record<number, string> = {
 };
 const roundLabel = (round: number) => ROUND_LABELS[round] ?? `Ronda ${round}`;
 
-export default function GameForm({ players, formAction, onCreatePlayer, tournamentMatches, leagueSlug, leagueId, initialData }: Readonly<Props>) {
+export default function GameForm({
+    players,
+    formAction,
+    onCreatePlayer,
+    tournamentMatches,
+    leagueSlug,
+    leagueId,
+    playerElos,
+    initialData,
+}: Readonly<Props>) {
     const isEdit = !!initialData;
 
     const [extraPlayers, setExtraPlayers] = useState<SimplePlayer[]>([]);
@@ -96,6 +107,23 @@ export default function GameForm({ players, formAction, onCreatePlayer, tourname
     const [errors, setErrors] = useState<string[]>([]);
     const [isPending, startTransition] = useTransition();
     const [pasteMode, setPasteMode] = useState(false);
+
+    const [presentIds, setPresentIds] = useState<Set<string>>(() => {
+        if (!initialData) return new Set();
+        const all = [
+            initialData.brancosCaptain,
+            ...initialData.brancosPlayers,
+            initialData.pretosCaptain,
+            ...initialData.pretosPlayers,
+        ].filter(Boolean) as string[];
+        return new Set(all.map(String));
+    });
+
+    const [balanceHint, setBalanceHint] = useState<{
+        brancosAvg: number;
+        pretosAvg: number;
+        eloDiff: number;
+    } | null>(null);
 
     const assigned = new Set([...brancos, ...pretos]);
     const available = allPlayers.filter(p => !assigned.has(String(p.id)));
@@ -148,6 +176,42 @@ export default function GameForm({ players, formAction, onCreatePlayer, tourname
     function makeCaptain(playerId: string, side: TeamSide) {
         if (side === 'brancos') setBrancosCaptain(playerId);
         else setPretosCaptain(playerId);
+    }
+
+    function togglePresent(playerId: string) {
+        const id = String(playerId);
+        setPresentIds(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+        setBalanceHint(null);
+    }
+
+    function handleBalanceByElo() {
+        if (!playerElos) return;
+        const pool = [...presentIds].map(id => ({
+            id,
+            elo: playerElos[id] ?? 1000,
+        }));
+        const result = balanceTeamsByElo(pool, teamSize);
+        if ('error' in result) {
+            setErrors([result.error]);
+            setBalanceHint(null);
+            return;
+        }
+        setBrancos(result.brancos);
+        setPretos(result.pretos);
+        const caps = pickCaptainsByElo(result.brancos, result.pretos, playerElos);
+        setBrancosCaptain(caps.brancosCaptain);
+        setPretosCaptain(caps.pretosCaptain);
+        setBalanceHint({
+            brancosAvg: result.brancosAvg,
+            pretosAvg: result.pretosAvg,
+            eloDiff: result.eloDiff,
+        });
+        setErrors([]);
     }
 
     function validate(): string[] {
@@ -270,6 +334,60 @@ export default function GameForm({ players, formAction, onCreatePlayer, tourname
                     className="w-full"
                 />
             </div>
+
+            {playerElos && (
+                <div className="w-full border border-gray-200 rounded-lg p-4 bg-white space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-gray-900">Quem vem ao jogo?</h3>
+                        <span className="text-xs text-gray-500">
+                            {presentIds.size}/{teamSize * 2} para {teamSize}x{teamSize}
+                        </span>
+                    </div>
+                    <p className="text-xs text-gray-600">
+                        Marca os presentes e usa o balanceamento por Elo. A taça não entra nesta escolha — se
+                        algum confronto cair em equipas opostas, foi por acaso.
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto">
+                        {allPlayers.map(player => {
+                            const id = String(player.id);
+                            const checked = presentIds.has(id);
+                            const elo = playerElos[id] ?? 1000;
+                            return (
+                                <label
+                                    key={id}
+                                    className={`flex items-center gap-2 text-sm px-2 py-1.5 rounded-md border cursor-pointer ${
+                                        checked ? 'border-blue-400 bg-blue-50' : 'border-gray-200'
+                                    }`}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => togglePresent(id)}
+                                        className="rounded shrink-0"
+                                    />
+                                    <span className="truncate text-gray-900 flex-1">{player.name}</span>
+                                    <span className="text-xs text-gray-500 tabular-nums shrink-0">{elo}</span>
+                                </label>
+                            );
+                        })}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleBalanceByElo}
+                        className="w-full flex items-center justify-center gap-2 py-2 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
+                    >
+                        <Scale className="w-4 h-4" />
+                        Balancear equipas por Elo
+                    </button>
+                    {balanceHint && (
+                        <p className="text-xs text-center text-gray-700 bg-gray-50 rounded-md py-2">
+                            Médias: Brancos <strong>{balanceHint.brancosAvg}</strong> · Pretos{' '}
+                            <strong>{balanceHint.pretosAvg}</strong> · diferença{' '}
+                            <strong>{balanceHint.eloDiff}</strong> pts
+                        </p>
+                    )}
+                </div>
+            )}
 
             {/* Paste mode */}
             {!isEdit && !pasteMode && (
