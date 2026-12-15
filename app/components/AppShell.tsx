@@ -28,14 +28,14 @@ export default async function AppShell({ children }: { children: React.ReactNode
 
     return (
         <PlayerPhotosProvider photos={photos}>
-            <div className="flex sm:flex-row flex-col w-full min-h-screen">
-                <div className="sm:hidden w-full">
+            <div className="flex lg:flex-row flex-col w-full min-h-screen">
+                <div className="lg:hidden w-full">
                     <MobileShell leagues={leagueData} />
                 </div>
-                <div className="w-full sm:w-72 lg:w-80 hidden sm:flex shrink-0">
+                <div className="w-full lg:w-72 xl:w-80 hidden lg:flex shrink-0">
                     <SideNav />
                 </div>
-                <main className="flex-1 overflow-y-auto md:p-8 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8 max-w-[1600px]">
+                <main className="flex-1 overflow-y-auto md:p-8 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[1600px]">
                     {children}
                 </main>
             </div>

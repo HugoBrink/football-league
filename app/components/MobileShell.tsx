@@ -49,7 +49,7 @@ export default function MobileShell({ leagues }: { leagues: League[] }) {
         <>
             {/* Top bar */}
             <header
-                className="sm:hidden sticky top-0 z-40 border-b border-white/10 backdrop-blur-xl"
+                className="lg:hidden sticky top-0 z-40 border-b border-white/10 backdrop-blur-xl"
                 style={{ background: 'linear-gradient(180deg, rgba(12,16,24,0.95) 0%, rgba(12,16,24,0.85) 100%)' }}
             >
                 <div className="px-3 pt-3 pb-2">
@@ -101,7 +101,7 @@ export default function MobileShell({ leagues }: { leagues: League[] }) {
 
             {/* Bottom nav */}
             {tabs.length > 0 && (
-                <nav className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 pb-[env(safe-area-inset-bottom)]"
+                <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 pb-[env(safe-area-inset-bottom)]"
                     style={{ background: 'rgba(10, 14, 20, 0.92)', backdropFilter: 'blur(16px)' }}
                 >
                     <div className="flex items-stretch justify-around px-1 pt-1">
@@ -149,7 +149,7 @@ export default function MobileShell({ leagues }: { leagues: League[] }) {
             )}
 
             {/* More sheet */}
-            <div className={`sm:hidden fixed inset-0 z-50 ${sheetOpen ? '' : 'pointer-events-none'}`}>
+            <div className={`lg:hidden fixed inset-0 z-50 ${sheetOpen ? '' : 'pointer-events-none'}`}>
                 <button
                     type="button"
                     aria-label="Fechar menu"
