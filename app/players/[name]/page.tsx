@@ -1,6 +1,8 @@
 import {
     fetchPlayerAllSeasons,
     fetchPlayerMVPStats,
+    fetchPlayerPhotoUrl,
+    fetchPlayerEmail,
     getAllLeagues,
     computeEloRatings,
     computeEloRatingsVsOpponentAvg,
@@ -11,6 +13,10 @@ import { auth } from "@/auth";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import RenamePlayerForm from "./RenamePlayerForm";
+import PlayerPhotoForm from "./PlayerPhotoForm";
+import PlayerEmailForm from "./PlayerEmailForm";
+import { isAdmin, canManagePlayerProfile, sessionEmail } from "@/app/lib/authz";
+import PlayerAvatar from "@/app/components/PlayerAvatar";
 import {
     PlayerEloProvider,
     PlayerEloHeaderBadge,
@@ -36,10 +42,12 @@ export default async function PlayerProfilePage({ params, searchParams }: {
 
     if (!league) notFound();
 
-    const [seasonRows, session, mvpStats, eloClassic, eloExperimental, eloHistoryClassic, eloHistoryExperimental] = await Promise.all([
+    const [seasonRows, session, mvpStats, photoUrl, playerEmail, eloClassic, eloExperimental, eloHistoryClassic, eloHistoryExperimental] = await Promise.all([
         fetchPlayerAllSeasons(playerName, league.id),
         auth(),
         fetchPlayerMVPStats(playerName, league.id),
+        fetchPlayerPhotoUrl(playerName, league.id),
+        fetchPlayerEmail(playerName, league.id),
         computeEloRatings(league.id),
         computeEloRatingsVsOpponentAvg(league.id),
         computePlayerEloHistory(playerName, league.id, 'team'),
@@ -66,7 +74,13 @@ export default async function PlayerProfilePage({ params, searchParams }: {
     );
 
     const winRate = totals.games > 0 ? (totals.wins / totals.games * 100).toFixed(0) : '0';
-    const isAdmin = !!session?.user;
+    const admin = isAdmin(session);
+    const canEditProfile = canManagePlayerProfile(session, league.id, playerName);
+    const isOwner =
+        canEditProfile &&
+        !admin &&
+        playerEmail &&
+        sessionEmail(session) === playerEmail.toLowerCase();
 
     return (
         <PlayerEloProvider
@@ -74,21 +88,46 @@ export default async function PlayerProfilePage({ params, searchParams }: {
             experimentalSummary={playerEloExperimental ? { elo: playerEloExperimental.elo, peak: playerEloExperimental.peak } : undefined}
         >
         <div className="space-y-6 max-w-2xl mx-auto">
-            {/* Header */}
-            <div className="flex items-center gap-3">
-                <Link href={`/players?league=${league.slug}`} className="text-gray-400 hover:text-gray-600">
-                    <ArrowLeft className="w-5 h-5" />
-                </Link>
-                <div className="flex-1">
-                    <h1 className="text-2xl font-bold">{playerName}</h1>
-                    <p className="text-sm text-gray-500">{league.name}</p>
+            <div className="card p-5 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                    <div className="flex items-start gap-4 min-w-0 flex-1">
+                        <Link href={`/players?league=${league.slug}`} className="text-muted hover:text-foreground mt-2 shrink-0">
+                            <ArrowLeft className="w-5 h-5" />
+                        </Link>
+                        <PlayerAvatar name={playerName} photoUrl={photoUrl} size="xl" />
+                        <div className="flex-1 min-w-0 pt-1">
+                            <h1 className="text-2xl font-bold tracking-tight break-words">{playerName}</h1>
+                            <p className="text-sm text-muted">{league.name}</p>
+                        </div>
+                    </div>
+                    {hasElo && (
+                        <div className="w-full sm:w-auto sm:shrink-0 border-t border-white/[0.06] pt-4 sm:border-0 sm:pt-0">
+                            <PlayerEloHeaderBadge />
+                        </div>
+                    )}
                 </div>
-                {hasElo && <PlayerEloHeaderBadge />}
             </div>
 
-            {/* Admin: Rename */}
-            {isAdmin && (
-                <RenamePlayerForm playerName={playerName} leagueId={league.id} leagueSlug={league.slug} />
+            {isOwner && (
+                <div className="card-subtle border-emerald-500/25 px-4 py-3 text-sm text-emerald-200/90">
+                    Conta Google ligada — podes alterar o teu nome e a foto de perfil abaixo.
+                </div>
+            )}
+
+            {admin && (
+                <PlayerEmailForm playerName={playerName} leagueId={league.id} currentEmail={playerEmail} />
+            )}
+
+            {canEditProfile && (
+                <>
+                    <RenamePlayerForm
+                        playerName={playerName}
+                        leagueId={league.id}
+                        leagueSlug={league.slug}
+                        forPlayer={!admin}
+                    />
+                    <PlayerPhotoForm playerName={playerName} leagueId={league.id} currentPhotoUrl={photoUrl} />
+                </>
             )}
 
             {/* Overall Stats */}
@@ -103,11 +142,11 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                     { label: 'Win Rate', value: `${winRate}%` },
                     { label: 'Elo Peak', value: hasElo ? null : '-', isEloPeak: true },
                 ].map(stat => (
-                    <div key={stat.label} className="rounded-lg border p-3 text-center">
+                    <div key={stat.label} className="card-subtle p-3 text-center">
                         <div className="text-lg font-bold">
                             {'isEloPeak' in stat && stat.isEloPeak ? <PlayerEloPeakStat /> : stat.value}
                         </div>
-                        <div className="text-xs text-gray-500">{stat.label}</div>
+                        <div className="text-xs text-muted">{stat.label}</div>
                     </div>
                 ))}
             </div>
@@ -115,9 +154,9 @@ export default async function PlayerProfilePage({ params, searchParams }: {
             {/* Season Breakdown */}
             <div>
                 <h2 className="font-semibold text-sm mb-2">Por Season</h2>
-                <div className="rounded-lg border overflow-hidden">
-                    <table className="w-full text-sm">
-                        <thead className="bg-gray-50">
+                <div className="data-table-wrap overflow-hidden">
+                    <table className="data-table">
+                        <thead>
                             <tr>
                                 <th className="px-3 py-2 text-left font-medium">Season</th>
                                 <th className="px-3 py-2 text-center font-medium">J</th>
@@ -128,7 +167,7 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                                 <th className="px-3 py-2 text-center font-medium">GD</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y">
+                        <tbody>
                             {seasonRows.map(row => (
                                 <tr key={String(row.id)}>
                                     <td className="px-3 py-2 font-medium">S{row.season}</td>
@@ -156,9 +195,9 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                             { label: '🧱 Muralha', value: mvpStats.wall },
                             { label: '⚽ Melhor Golo', value: mvpStats.bestGoal },
                         ].map(stat => (
-                            <div key={stat.label} className="rounded-lg border p-3 text-center">
+                            <div key={stat.label} className="card-subtle p-3 text-center">
                                 <div className="text-lg font-bold">{stat.value}x</div>
-                                <div className="text-xs text-gray-500">{stat.label}</div>
+                                <div className="text-xs text-muted">{stat.label}</div>
                             </div>
                         ))}
                     </div>
@@ -175,7 +214,7 @@ export default async function PlayerProfilePage({ params, searchParams }: {
                 <div className="text-center">
                     <Link
                         href={`/players/elo?league=${league.slug}`}
-                        className="text-sm text-blue-600 hover:text-blue-800 underline"
+                        className="text-sm text-accent hover:underline"
                     >
                         Ver gráfico Elo completo →
                     </Link>

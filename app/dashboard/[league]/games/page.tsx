@@ -1,5 +1,7 @@
 import Add from "@/app/components/Add";
+import GameMatchCard from "@/app/components/GameMatchCard";
 import { fetchGames, fetchPlayersNames, getLeagueBySlug } from "@/app/lib/data";
+import { leagueTheme } from "@/app/components/leagueTheme";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -14,33 +16,59 @@ export default async function Games({ params }: { params: Promise<{ league: stri
     ]);
 
     const playerMap = new Map(players.map((player) => [BigInt(player.id), player.name]));
+    const sorted = [...games].sort((a: { numero: number }, b: { numero: number }) => b.numero - a.numero);
+    const theme = leagueTheme(leagueSlug);
+
+  const pending = sorted.filter((g: { brancos_score: number | null }) => g.brancos_score == null).length;
+    const played = sorted.length - pending;
 
     return (
-        <div>
-            <div className="flex justify-between items-center w-[80%] pb-5">
-                <div className="flex flex-col items-center gap-2 p-4 sm:p-0">
-                    <h1>Jogos — {league.name}</h1>
-                    <Link href={`/dashboard/${leagueSlug}`} className="bg-slate-400 text-white rounded-md px-2 py-1 sm:hidden">
-                        Voltar para a Liga
-                    </Link>
+        <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="space-y-2">
+                    <h1 className="page-title">Jogos</h1>
+                    <p className="text-sm text-muted">{league.name} · Season {league.current_season}</p>
+                    <div className="flex flex-wrap gap-2">
+                        <span
+                            className="text-xs font-semibold px-3 py-1 rounded-full border"
+                            style={{ color: theme.accent, borderColor: theme.accentMuted, background: theme.accentMuted }}
+                        >
+                            {sorted.length} jogos
+                        </span>
+                        <span className="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                            {played} com resultado
+                        </span>
+                        {pending > 0 && (
+                            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                                {pending} por marcar
+                            </span>
+                        )}
+                    </div>
                 </div>
                 <Add type="games" leagueSlug={leagueSlug} />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {games.map((game: any) => (
-                    <Link key={game.id} href={`/dashboard/${leagueSlug}/games/${game.id}`}>
-                        <div className="flex flex-col w-full border-2 border-gray-300 bg-white rounded-lg p-4 items-center min-w-32 min-h-32">
-                            <p className="text-gray-900 font-medium">Jogo numero: {game.numero}</p>
-                            <p className="text-sm text-gray-600">{new Date(game.date).toLocaleDateString('pt-PT')}</p>
-                            <div className="flex sm:flex-row flex-col items-center sm:gap-2">
-                                <p className="whitespace-nowrap">{playerMap.get(BigInt(game.brancos_captain ?? '0')) ?? '-'}</p> vs
-                                <p>{playerMap.get(BigInt(game.pretos_captain ?? '0')) ?? '-'}</p>
-                            </div>
-                            <p>{game.brancos_score != null ? `${game.brancos_score} - ${game.pretos_score}` : '⏳ Sem resultado'}</p>
-                        </div>
-                    </Link>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {sorted.map((game: any) => (
+                    <GameMatchCard
+                        key={game.id}
+                        game={game}
+                        leagueSlug={leagueSlug}
+                        capBrancos={playerMap.get(BigInt(game.brancos_captain ?? '0')) ?? '-'}
+                        capPretos={playerMap.get(BigInt(game.pretos_captain ?? '0')) ?? '-'}
+                    />
                 ))}
             </div>
+
+            {sorted.length === 0 && (
+                <div className="card p-10 text-center text-muted">
+                    <p className="text-4xl mb-3">🏟️</p>
+                    <p>Ainda não há jogos nesta season.</p>
+                    <Link href={`/dashboard/${leagueSlug}`} className="btn-ghost mt-4 inline-flex">
+                        Ver classificação
+                    </Link>
+                </div>
+            )}
         </div>
     );
 }

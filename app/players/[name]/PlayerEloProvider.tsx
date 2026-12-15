@@ -47,10 +47,10 @@ export function PlayerEloHeaderBadge() {
     if (!summary) return null
 
     return (
-        <div className="text-right space-y-1.5">
-            <EloModelSwitch value={mode} onChange={setMode} className="ml-auto" />
+        <div className="space-y-2 sm:text-right">
+            <EloModelSwitch value={mode} onChange={setMode} className="sm:ml-auto" />
             <div className="text-2xl font-bold tabular-nums">{summary.elo}</div>
-            <div className="text-xs text-gray-500">Elo Rating</div>
+            <div className="text-xs text-muted">Elo Rating</div>
         </div>
     )
 }
@@ -76,22 +76,22 @@ export function PlayerEloHistorySection({ classicHistory, experimentalHistory, l
         <div>
             <h2 className="font-semibold text-sm mb-2">Histórico Elo</h2>
             {history.length === 0 ? (
-                <p className="text-sm text-gray-500">Sem jogos neste modelo.</p>
+                <p className="text-sm text-muted">Sem jogos neste modelo.</p>
             ) : (
-                <div className="rounded-lg border overflow-hidden">
+                <div className="data-table-wrap overflow-hidden">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
-                            <thead className="bg-gray-50">
+                        <table className="inner-table">
+                            <thead>
                                 <tr>
-                                    <th className="px-2 py-1.5 text-left font-medium">#</th>
-                                    <th className="px-2 py-1.5 text-left font-medium">Jogo</th>
-                                    <th className="px-2 py-1.5 text-center font-medium">Res.</th>
-                                    <th className="px-2 py-1.5 text-right font-medium">Antes</th>
-                                    <th className="px-2 py-1.5 text-right font-medium">Δ</th>
-                                    <th className="px-2 py-1.5 text-right font-medium">Depois</th>
+                                    <th className="px-2 py-2 text-left font-medium uppercase tracking-wide text-[10px]">#</th>
+                                    <th className="px-2 py-2 text-left font-medium uppercase tracking-wide text-[10px]">Jogo</th>
+                                    <th className="px-2 py-2 text-center font-medium uppercase tracking-wide text-[10px]">Res.</th>
+                                    <th className="px-2 py-2 text-right font-medium uppercase tracking-wide text-[10px]">Antes</th>
+                                    <th className="px-2 py-2 text-right font-medium uppercase tracking-wide text-[10px]">Δ</th>
+                                    <th className="px-2 py-2 text-right font-medium uppercase tracking-wide text-[10px]">Depois</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y">
+                            <tbody>
                                 {[...history].reverse().map((entry) => {
                                     const teamCaptain = entry.playerTeam === 'brancos' ? entry.captainBrancos : entry.captainPretos
                                     const oppCaptain = entry.playerTeam === 'brancos' ? entry.captainPretos : entry.captainBrancos
@@ -101,41 +101,41 @@ export function PlayerEloHistorySection({ classicHistory, experimentalHistory, l
                                     const oppScore = entry.playerTeam === 'brancos' ? entry.pretosScore : entry.brancosScore
 
                                     return (
-                                        <tr key={`${entry.gameId}-${mode}`} className="hover:bg-gray-50">
-                                            <td className="px-2 py-1.5 text-gray-400">{entry.season}</td>
+                                        <tr key={`${entry.gameId}-${mode}`}>
+                                            <td className="px-2 py-1.5 text-muted">{entry.season}</td>
                                             <td className="px-2 py-1.5">
                                                 <Link
                                                     href={`/dashboard/${leagueSlug}/games/${entry.gameId}`}
-                                                    className="text-blue-600 hover:underline font-medium"
+                                                    className="text-accent hover:underline font-medium"
                                                 >
                                                     #{entry.gameNumero}
                                                 </Link>
-                                                <span className="text-gray-400 ml-1">
+                                                <span className="text-muted ml-1">
                                                     {new Date(entry.date).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}
                                                 </span>
-                                                <div className="text-[10px] mt-0.5 leading-tight">
-                                                    <span className={`font-bold text-gray-700 ${entry.result === 'win' ? 'underline' : ''}`}>
+                                                <div className="text-[10px] mt-0.5 leading-tight text-muted">
+                                                    <span className={`font-bold text-[var(--foreground)] ${entry.result === 'win' ? 'underline' : ''}`}>
                                                         {teamCaptain ? `©${teamCaptain}` : entry.playerTeam === 'brancos' ? 'Brancos' : 'Pretos'}
                                                     </span>
-                                                    <span className="text-gray-400 tabular-nums ml-0.5">({teamAvg})</span>
-                                                    <span className="text-gray-400"> vs </span>
-                                                    <span className={`text-gray-500 ${entry.result === 'loss' ? 'underline' : ''}`}>
+                                                    <span className="tabular-nums ml-0.5">({teamAvg})</span>
+                                                    <span> vs </span>
+                                                    <span className={`${entry.result === 'loss' ? 'underline font-bold text-[var(--foreground)]' : ''}`}>
                                                         {oppCaptain ? `©${oppCaptain}` : entry.playerTeam === 'brancos' ? 'Pretos' : 'Brancos'}
                                                     </span>
-                                                    <span className="text-gray-400 tabular-nums ml-0.5">({oppAvg})</span>
+                                                    <span className="tabular-nums ml-0.5">({oppAvg})</span>
                                                 </div>
                                             </td>
                                             <td className="px-2 py-1.5 text-center">
                                                 <span className={`font-bold ${
-                                                    entry.result === 'win' ? 'text-green-600' :
-                                                    entry.result === 'loss' ? 'text-red-500' : 'text-gray-500'
+                                                    entry.result === 'win' ? 'text-emerald-400' :
+                                                    entry.result === 'loss' ? 'text-red-400' : 'text-muted'
                                                 }`}>
                                                     {teamScore}-{oppScore}
                                                 </span>
                                             </td>
-                                            <td className="px-2 py-1.5 text-right tabular-nums text-gray-500">{entry.eloBefore}</td>
+                                            <td className="px-2 py-1.5 text-right tabular-nums text-muted">{entry.eloBefore}</td>
                                             <td className={`px-2 py-1.5 text-right tabular-nums font-bold ${
-                                                entry.delta > 0 ? 'text-green-600' : entry.delta < 0 ? 'text-red-500' : 'text-gray-500'
+                                                entry.delta > 0 ? 'text-emerald-400' : entry.delta < 0 ? 'text-red-400' : 'text-muted'
                                             }`}>
                                                 {entry.delta > 0 ? '+' : ''}{entry.delta}
                                             </td>
@@ -149,9 +149,9 @@ export function PlayerEloHistorySection({ classicHistory, experimentalHistory, l
                 </div>
             )}
             {mode === 'opponentAvg' && (
-                <p className="text-[10px] text-gray-400 mt-2">
+                <p className="text-[10px] text-muted mt-2">
                     Δ por jogador vs média da equipa adversária.{' '}
-                    <Link href={`/players/elo/experiment?league=${leagueSlug}`} className="text-blue-600 hover:underline">
+                    <Link href={`/players/elo/experiment?league=${leagueSlug}`} className="text-accent hover:underline">
                         Ver ranking experimental
                     </Link>
                 </p>

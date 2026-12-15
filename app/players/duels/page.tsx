@@ -43,8 +43,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-semibold">{league.name} — Duels Season {season}</h2>
-                    <p className="text-sm text-gray-600">
+                    <h2 className="page-title">{league.name} — Duels Season {season}</h2>
+                    <p className="text-sm text-muted">
                         Compare dois jogadores: jogos juntos e contra, e companheiros mais frequentes.
                     </p>
                 </div>
@@ -61,6 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                     allPairs={partnerships.allPairs}
                     allVsStats={partnerships.allVsStats}
                     playerNames={partnerships.playerNames}
+                    leagueSlug={league.slug}
                 />
             </div>
 
@@ -73,6 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                 <DuelExplorer
                     players={players.map((p) => ({ id: String(p.id), name: p.name }))}
                     games={games as any}
+                    leagueSlug={league.slug}
                 />
             </div>
         </div>

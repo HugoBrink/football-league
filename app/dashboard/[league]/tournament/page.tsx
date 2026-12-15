@@ -10,6 +10,7 @@ import {
     getCupParticipantIds,
 } from "@/app/lib/tournament";
 import { auth } from "@/auth";
+import { isAdmin } from "@/app/lib/authz";
 import { createTournamentBracket } from "./actions";
 import ClearTournamentButton from "./ClearTournamentButton";
 import TournamentBracket from "./TournamentBracket";
@@ -19,6 +20,7 @@ import { notFound } from "next/navigation";
 import { Trophy } from "lucide-react";
 import Link from "next/link";
 import AddCupPlayers from "./AddCupPlayers";
+import PlayerLink from "@/app/components/PlayerLink";
 
 export default async function TournamentPage({
     params,
@@ -63,14 +65,15 @@ export default async function TournamentPage({
         return createTournamentBracket(leagueSlug, playerIds, cupName);
     };
 
-    const showNewCup = !!session?.user && !activeCup && !cupParam;
+    const admin = isAdmin(session);
+    const showNewCup = admin && !activeCup && !cupParam;
 
     const participantIds =
         viewingCup != null ? await getCupParticipantIds(viewingCup.id) : [];
     const cupInProgress =
         viewingCup != null ? await cupHasMeaningfulProgress(viewingCup.id) : false;
     const canAddPlayers =
-        !!session?.user &&
+        admin &&
         activeCup?.id === viewingCup?.id &&
         viewingCup?.status === 'active' &&
         matches.length > 0 &&
@@ -87,37 +90,41 @@ export default async function TournamentPage({
                                     <Trophy className="w-6 h-6 text-yellow-500" />
                                 )}
                                 {viewingCup.name}
-                                <span className="text-base font-normal text-gray-500">
+                                <span className="text-base font-normal text-muted">
                                     — Edição {viewingCup.edition}
                                 </span>
                             </h2>
                             {viewingCup.status === 'completed' && viewingCup.winner_id != null && (
-                                <p className="text-sm text-green-700 font-medium mt-1">
-                                    Campeão: {playerMap.get(String(viewingCup.winner_id)) ?? '?'}
+                                <p className="text-sm text-emerald-400/90 font-medium mt-1 flex items-center gap-2 flex-wrap">
+                                    <span>Campeão:</span>
+                                    {(() => {
+                                        const name = playerMap.get(String(viewingCup.winner_id));
+                                        return name ? <PlayerLink name={name} leagueSlug={leagueSlug} /> : '?';
+                                    })()}
                                 </p>
                             )}
                             {viewingCup.status === 'active' && (
-                                <p className="text-sm text-gray-600">Taça em curso · torneio eliminatório 1v1</p>
+                                <p className="text-sm text-muted">Taça em curso · torneio eliminatório 1v1</p>
                             )}
                         </>
                     ) : (
                         <>
                             <h2 className="text-xl font-semibold">Taça — {league.name}</h2>
-                            <p className="text-sm text-gray-600">Nenhuma taça ativa</p>
+                            <p className="text-sm text-muted">Nenhuma taça ativa</p>
                         </>
                     )}
                 </div>
-                {session?.user && activeCup && viewingCup?.id === activeCup.id && matches.length > 0 && (
+                {admin && activeCup && viewingCup?.id === activeCup.id && matches.length > 0 && (
                     <ClearTournamentButton leagueSlug={leagueSlug} />
                 )}
             </div>
 
-            {!activeCup && session?.user && cupParam && viewingCup?.status === 'completed' && (
-                <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 flex flex-wrap items-center justify-between gap-2">
+            {!activeCup && admin && cupParam && viewingCup?.status === 'completed' && (
+                <div className="card-subtle border-accent/30 px-4 py-3 text-sm text-[var(--foreground)] flex flex-wrap items-center justify-between gap-2">
                     <span>Esta taça já terminou. Podes iniciar a próxima edição.</span>
                     <Link
                         href={`/dashboard/${leagueSlug}/tournament`}
-                        className="font-medium text-blue-700 hover:underline"
+                        className="font-medium text-accent hover:underline"
                     >
                         Criar nova taça →
                     </Link>
@@ -131,13 +138,13 @@ export default async function TournamentPage({
                 viewingCupId={viewingCup?.id}
             />
 
-            {session?.user &&
+            {admin &&
                 activeCup?.id === viewingCup?.id &&
                 (notifications.forcedCaptainPairs.length > 0 || notifications.absenceWarnings.length > 0) && (
                     <CupNotifications notifications={notifications} />
                 )}
 
-            {session?.user &&
+            {admin &&
                 activeCup?.id === viewingCup?.id &&
                 matches.length > 0 &&
                 viewingCup?.status === 'active' && (
@@ -158,10 +165,11 @@ export default async function TournamentPage({
                 )}
 
             <TournamentBracket
+                leagueSlug={leagueSlug}
                 matches={matches}
                 players={players.map((p: Player) => ({ id: String(p.id), name: p.name }))}
                 onCreateBracket={createBracketWithLeague}
-                isAdmin={!!session?.user}
+                isAdmin={admin}
                 showCreateForm={showNewCup || (!!activeCup && matches.length === 0 && viewingCup?.id === activeCup.id)}
                 defaultCupName={allCups.length === 0 ? 'Taça Mocamfe' : 'Taça de Inverno'}
             />

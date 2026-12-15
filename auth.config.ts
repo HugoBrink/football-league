@@ -1,24 +1,41 @@
 import type { NextAuthConfig } from 'next-auth';
- 
+import { getToken } from 'next-auth/jwt';
+
 export const authConfig: NextAuthConfig = {
   pages: {
     signIn: '/login',
+    error: '/login',
   },
   callbacks: {
     async redirect({ url, baseUrl }) {
-      // Redirect to the dashboard after login
-      return baseUrl + '/dashboard';
+      if (url.startsWith('/')) return `${baseUrl}${url}`;
+      if (new URL(url).origin === baseUrl) return url;
+      return `${baseUrl}/dashboard`;
     },
-    authorized({ auth, request: { nextUrl } }) {
-      const isLoggedIn = !!auth?.user;
+    async authorized({ request }) {
+      const nextUrl = request.nextUrl;
+      const token = await getToken({
+        req: request,
+        secret: process.env.AUTH_SECRET,
+      });
+      const isLoggedIn = !!token;
+      const isAdmin = token?.role === 'admin';
+
       const isCreateRoute = nextUrl.pathname.match(/^\/dashboard\/.*\/create$/);
       const isEditRoute = nextUrl.pathname.match(/^\/dashboard\/.*\/edit$/);
-      
+
       if (isCreateRoute || isEditRoute) {
+        if (!isLoggedIn) return false;
+        if (!isAdmin) {
+          return Response.redirect(new URL('/dashboard', nextUrl));
+        }
+        return true;
+      }
+      if (nextUrl.pathname.startsWith('/vote/')) {
         return isLoggedIn;
       }
-      return true; // Allow access to all other routes
+      return true;
     },
   },
-  providers: [], // Add providers with an empty array for now
+  providers: [],
 } satisfies NextAuthConfig;

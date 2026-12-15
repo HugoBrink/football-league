@@ -5,59 +5,102 @@ import { renamePlayer } from '@/app/lib/actions'
 import { useRouter } from 'next/navigation'
 import { Pencil } from 'lucide-react'
 
-export default function RenamePlayerForm({ playerName, leagueId, leagueSlug }: {
+export default function RenamePlayerForm({
+    playerName,
+    leagueId,
+    leagueSlug,
+    forPlayer,
+}: {
     playerName: string;
     leagueId: number;
     leagueSlug: string;
+    /** Jogador a editar o próprio perfil (copy mais simples) */
+    forPlayer?: boolean;
 }) {
     const [editing, setEditing] = useState(false)
     const [newName, setNewName] = useState(playerName)
+    const [error, setError] = useState<string | null>(null)
     const [isPending, startTransition] = useTransition()
     const router = useRouter()
 
     if (!editing) {
         return (
-            <button
-                onClick={() => setEditing(true)}
-                className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors"
-            >
-                <Pencil className="w-3 h-3" />
-                Editar nome
-            </button>
+            <div className="card p-4">
+                <div className="flex items-center justify-between gap-3">
+                    <div>
+                        <div className="flex items-center gap-2 text-sm font-semibold">
+                            <Pencil className="w-4 h-4 text-accent" />
+                            {forPlayer ? 'O teu nome' : 'Nome do jogador'}
+                        </div>
+                        <p className="text-xs text-muted mt-1">
+                            {forPlayer
+                                ? 'Aparece na tabela, jogos e estatísticas desta liga.'
+                                : 'Altera o nome em todas as seasons e nos votos MVP.'}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setEditing(true)}
+                        className="btn-ghost text-xs shrink-0"
+                    >
+                        Editar
+                    </button>
+                </div>
+            </div>
         )
     }
 
     return (
-        <div className="flex items-center gap-2">
+        <div className="card p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+                <Pencil className="w-4 h-4 text-accent" />
+                {forPlayer ? 'Alterar o teu nome' : 'Alterar nome'}
+            </div>
             <input
                 type="text"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
-                className="border rounded-md px-2 py-1 text-sm flex-1"
+                className="input-field"
                 autoFocus
+                maxLength={80}
             />
-            <button
-                onClick={() => {
-                    if (newName.trim() === playerName) {
+            <div className="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (newName.trim() === playerName) {
+                            setEditing(false)
+                            return
+                        }
+                        setError(null)
+                        startTransition(async () => {
+                            try {
+                                await renamePlayer(leagueId, playerName, newName.trim())
+                                router.push(`/players/${encodeURIComponent(newName.trim())}?league=${leagueSlug}`)
+                                router.refresh()
+                            } catch (e) {
+                                setError(e instanceof Error ? e.message : 'Erro ao guardar')
+                            }
+                        })
+                    }}
+                    disabled={isPending || !newName.trim()}
+                    className="btn-primary text-xs py-1.5"
+                >
+                    {isPending ? 'A guardar…' : 'Guardar'}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => {
+                        setNewName(playerName)
                         setEditing(false)
-                        return
-                    }
-                    startTransition(async () => {
-                        await renamePlayer(leagueId, playerName, newName.trim())
-                        router.push(`/players/${encodeURIComponent(newName.trim())}?league=${leagueSlug}`)
-                    })
-                }}
-                disabled={isPending || !newName.trim()}
-                className="px-3 py-1 text-xs bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-            >
-                {isPending ? 'A guardar…' : 'Guardar'}
-            </button>
-            <button
-                onClick={() => { setNewName(playerName); setEditing(false) }}
-                className="px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
-            >
-                Cancelar
-            </button>
+                        setError(null)
+                    }}
+                    className="btn-ghost text-xs"
+                >
+                    Cancelar
+                </button>
+            </div>
+            {error && <p className="text-xs text-red-400">{error}</p>}
         </div>
     )
 }

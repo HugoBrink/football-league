@@ -4,11 +4,16 @@ import { auth, signIn } from "@/auth";
 import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
 import { z } from "zod";
 import { getWinningAndLosingTeams } from "../helpers/functions";
 import prisma from "./client";
 import { Game, TEAM_SIZES } from "./definitions";
 import { advanceWinnerAfterMatch, revertCupDecisionsFromGame, updateMatchFromGame } from "./tournament";
+import { canManagePlayerProfile, requireAdmin, resolveSessionVoterForGame } from "./authz";
+import { normalizeEmail } from "./playerAuth";
+import { fetchGamePlayerNames } from "./data";
 
 const allowedTeamSizes = new Set<number>(TEAM_SIZES);
 
@@ -132,30 +137,117 @@ export async function deletePlayer(id: string) {
 
 export async function renamePlayer(leagueId: number, oldName: string, newName: string) {
     const authSession = await auth();
-    if (!authSession?.user) throw new Error('Not authorized');
+    if (!canManagePlayerProfile(authSession, leagueId, oldName)) {
+        throw new Error('Não tens permissão para alterar este nome');
+    }
 
-    if (!newName.trim()) throw new Error('Name cannot be empty');
+    const trimmed = newName.trim();
+    if (!trimmed) throw new Error('O nome não pode estar vazio');
+
+    if (trimmed !== oldName) {
+        const conflict = await prisma.players.findFirst({
+            where: {
+                league_id: leagueId,
+                name: { equals: trimmed, mode: 'insensitive' },
+                NOT: { name: oldName },
+            },
+        });
+        if (conflict) throw new Error('Já existe um jogador com este nome nesta liga');
+    }
 
     // Update all player rows with this name in this league (across seasons)
     await prisma.players.updateMany({
         where: { name: oldName, league_id: leagueId },
-        data: { name: newName.trim() },
+        data: { name: trimmed },
     });
 
     // Update vote records
-    await prisma.$executeRaw`UPDATE game_votes SET voter_name = ${newName.trim()} WHERE voter_name = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
-    await prisma.$executeRaw`UPDATE game_votes SET best_player = ${newName.trim()} WHERE best_player = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
-    await prisma.$executeRaw`UPDATE game_votes SET disruptor = ${newName.trim()} WHERE disruptor = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
-    await prisma.$executeRaw`UPDATE game_votes SET wall = ${newName.trim()} WHERE wall = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
-    await prisma.$executeRaw`UPDATE game_votes SET best_goal = ${newName.trim()} WHERE best_goal = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
+    await prisma.$executeRaw`UPDATE game_votes SET voter_name = ${trimmed} WHERE voter_name = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
+    await prisma.$executeRaw`UPDATE game_votes SET best_player = ${trimmed} WHERE best_player = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
+    await prisma.$executeRaw`UPDATE game_votes SET disruptor = ${trimmed} WHERE disruptor = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
+    await prisma.$executeRaw`UPDATE game_votes SET wall = ${trimmed} WHERE wall = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
+    await prisma.$executeRaw`UPDATE game_votes SET best_goal = ${trimmed} WHERE best_goal = ${oldName} AND game_id IN (SELECT id FROM games WHERE league_id = ${leagueId})`;
 
     revalidatePath('/players');
     revalidatePath('/dashboard');
+    revalidatePath(`/players/${encodeURIComponent(trimmed)}`);
+}
+
+const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+const PHOTO_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+
+export async function updatePlayerPhoto(leagueId: number, playerName: string, formData: FormData) {
+    const authSession = await auth();
+    if (!canManagePlayerProfile(authSession, leagueId, playerName)) {
+        throw new Error('Não tens permissão para alterar esta foto');
+    }
+
+    const remove = formData.get('remove') === 'true';
+    const externalUrl = (formData.get('photo_url') as string | null)?.trim();
+    const file = formData.get('photo') as File | null;
+
+    let photoUrl: string | null = null;
+
+    if (remove) {
+        photoUrl = null;
+    } else if (file && file.size > 0) {
+        if (file.size > PHOTO_MAX_BYTES) throw new Error('Imagem demasiado grande (máx. 3 MB)');
+        const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+        if (!PHOTO_EXTENSIONS.has(ext)) throw new Error('Formato inválido (jpg, png, webp, gif)');
+        const safeName = playerName.replace(/[^a-zA-Z0-9\u00C0-\u024F_-]/g, '_').slice(0, 80);
+        const filename = `${leagueId}-${safeName}.${ext}`;
+        const dir = path.join(process.cwd(), 'public/uploads/players');
+        await mkdir(dir, { recursive: true });
+        const buffer = Buffer.from(await file.arrayBuffer());
+        await writeFile(path.join(dir, filename), buffer);
+        photoUrl = `/uploads/players/${filename}`;
+    } else if (externalUrl) {
+        photoUrl = externalUrl;
+    } else {
+        return;
+    }
+
+    await prisma.players.updateMany({
+        where: { name: playerName, league_id: leagueId },
+        data: { photo_url: photoUrl },
+    });
+
+    revalidatePath('/players');
+    revalidatePath('/dashboard');
+    revalidatePath(`/players/${encodeURIComponent(playerName)}`);
+}
+
+export async function updatePlayerEmail(leagueId: number, playerName: string, rawEmail: string) {
+    const authSession = await auth();
+    requireAdmin(authSession);
+
+    const trimmed = rawEmail.trim();
+    const email = trimmed ? normalizeEmail(trimmed) : null;
+
+    if (email) {
+        const conflict = await prisma.players.findFirst({
+            where: {
+                league_id: leagueId,
+                email: { equals: email, mode: 'insensitive' },
+                NOT: { name: playerName },
+            },
+        });
+        if (conflict) {
+            throw new Error('Este email já está associado a outro jogador nesta liga');
+        }
+    }
+
+    await prisma.players.updateMany({
+        where: { name: playerName, league_id: leagueId },
+        data: { email },
+    });
+
+    revalidatePath(`/players/${encodeURIComponent(playerName)}`);
 }
 
 export async function adminMarkPaid(gameId: number, playerName: string) {
     const authSession = await auth();
-    if (!authSession?.user) throw new Error('Not authorized');
+    requireAdmin(authSession);
 
     // Upsert: if vote exists, mark paid; if not, create a minimal record
     const existing = await prisma.game_votes.findUnique({
@@ -262,7 +354,7 @@ export async function createGame(leagueSlug: string, formData: FormData): Promis
 
 export async function deleteGame(leagueSlug: string, game: Game) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
 
     const league = await prisma.leagues.findUnique({ where: { slug: leagueSlug } });
     if (!league) throw new Error('League not found');
@@ -386,7 +478,7 @@ export async function updateGame(leagueSlug: string, game: Game, formData: FormD
 // Season management
 export async function startNewSeason(leagueSlug: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
 
     const league = await prisma.leagues.findUnique({ where: { slug: leagueSlug } });
     if (!league) throw new Error('League not found');
@@ -400,6 +492,8 @@ export async function startNewSeason(leagueSlug: string) {
     await prisma.players.createMany({
         data: currentPlayers.map(p => ({
             name: p.name,
+            email: p.email,
+            photo_url: p.photo_url,
             season: newSeason,
             league_id: league.id,
             points: 0, games: 0, wins: 0, losses: 0, draws: 0, goals_diff: 0
@@ -418,7 +512,7 @@ export async function startNewSeason(leagueSlug: string) {
 // Force a match result (admin picks winner manually)
 export async function forceMatchResult(matchId: number, winnerId: bigint, reason: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
 
     const match = await prisma.tournament_mocamfe.findUnique({ where: { id: matchId } });
     if (!match) throw new Error('Match not found');
@@ -445,7 +539,7 @@ export async function forceMatchResult(matchId: number, winnerId: bigint, reason
 // Cup admin actions
 export async function confirmWalkover(matchId: number, eliminatedPlayerId: bigint, reason?: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
 
     const match = await prisma.tournament_mocamfe.findUnique({ where: { id: matchId } });
     if (!match) throw new Error('Match not found');
@@ -474,7 +568,7 @@ export async function confirmWalkover(matchId: number, eliminatedPlayerId: bigin
 
 export async function grantAbsenceExemption(matchId: number, playerId: bigint, reason: string) {
     const session = await auth();
-    if (!session?.user) throw new Error('Not authorized');
+    requireAdmin(session);
 
     await prisma.cup_absence_exemptions.create({
         data: { match_id: matchId, player_id: playerId, reason, granted_by: BigInt(1) }
@@ -483,23 +577,33 @@ export async function grantAbsenceExemption(matchId: number, playerId: bigint, r
     revalidatePath('/dashboard');
 }
 
+function safeRedirectPath(path: string | null | undefined): string {
+  if (path && path.startsWith('/') && !path.startsWith('//')) return path;
+  return '/dashboard';
+}
+
 export async function authenticate(
   prevState: string | undefined,
   formData: FormData,
 ) {
   try {
-    await signIn('credentials', formData);
+    const redirectTo = safeRedirectPath(formData.get('callbackUrl')?.toString());
+    await signIn('credentials', { ...Object.fromEntries(formData), redirectTo });
   } catch (error) {
     if (error instanceof AuthError) {
       switch (error.type) {
         case 'CredentialsSignin':
-          return 'Invalid credentials.';
+          return 'Credenciais inválidas.';
         default:
-          return 'Something went wrong.';
+          return 'Algo correu mal. Tenta outra vez.';
       }
     }
     throw error;
   }
+}
+
+export async function signInWithGoogle(redirectTo?: string) {
+  await signIn('google', { redirectTo: safeRedirectPath(redirectTo) });
 }
 
 // ---------------------------------------------------------------------------
@@ -508,7 +612,6 @@ export async function authenticate(
 
 const voteSchema = z.object({
     gameId: z.number(),
-    voterName: z.string().min(1),
     bestPlayer: z.string().nullable(),
     disruptor: z.string().nullable(),
     wall: z.string().nullable(),
@@ -516,9 +619,17 @@ const voteSchema = z.object({
     hasPaid: z.boolean().optional(),
 });
 
+function voteRecordHasBallots(v: {
+    best_player: string | null;
+    disruptor: string | null;
+    wall: string | null;
+    best_goal: string | null;
+}): boolean {
+    return !!(v.best_player || v.disruptor || v.wall || v.best_goal);
+}
+
 export async function submitVote(data: {
     gameId: number;
-    voterName: string;
     bestPlayer: string | null;
     disruptor: string | null;
     wall: string | null;
@@ -528,27 +639,55 @@ export async function submitVote(data: {
     const parsed = voteSchema.safeParse(data);
     if (!parsed.success) return { success: false, error: 'Dados inválidos.' };
 
-    const { gameId, voterName, bestPlayer, disruptor, wall, bestGoal, hasPaid } = parsed.data;
+    const { gameId, bestPlayer, disruptor, wall, bestGoal, hasPaid } = parsed.data;
 
-    // Check voting session is open
-    const session = await prisma.voting_sessions.findUnique({ where: { game_id: gameId } });
-    if (!session || !session.is_open) return { success: false, error: 'A votação para este jogo está fechada.' };
+    const authSession = await auth();
+    const game = await prisma.games.findUnique({
+        where: { id: gameId },
+        select: { league_id: true },
+    });
+    if (!game) return { success: false, error: 'Jogo não encontrado.' };
 
-    // Check voter hasn't already voted
+    const participants = await fetchGamePlayerNames(gameId);
+    const resolved = resolveSessionVoterForGame(authSession, game.league_id, participants);
+    if (!resolved.ok) return { success: false, error: resolved.error };
+    const voterName = resolved.voterName;
+
+    const votingSession = await prisma.voting_sessions.findUnique({ where: { game_id: gameId } });
+    if (!votingSession || !votingSession.is_open) {
+        return { success: false, error: 'A votação para este jogo está fechada.' };
+    }
+
     const existing = await prisma.game_votes.findUnique({
         where: { game_id_voter_name: { game_id: gameId, voter_name: voterName } },
     });
-    if (existing) return { success: false, error: 'Já votaste neste jogo.' };
+    if (existing && voteRecordHasBallots(existing)) {
+        return { success: false, error: 'Já votaste neste jogo.' };
+    }
 
-    // Verify voter can't vote for themselves
     const selfVote = [bestPlayer, disruptor, wall, bestGoal].some(v => v && v === voterName);
     if (selfVote) {
         return { success: false, error: 'Não podes votar em ti próprio.' };
     }
 
-    await prisma.game_votes.create({
-        data: { game_id: gameId, voter_name: voterName, best_player: bestPlayer, disruptor, wall, best_goal: bestGoal, has_paid: hasPaid ?? false },
-    });
+    const votePayload = {
+        best_player: bestPlayer,
+        disruptor,
+        wall,
+        best_goal: bestGoal,
+        has_paid: hasPaid ?? existing?.has_paid ?? false,
+    };
+
+    if (existing) {
+        await prisma.game_votes.update({
+            where: { game_id_voter_name: { game_id: gameId, voter_name: voterName } },
+            data: votePayload,
+        });
+    } else {
+        await prisma.game_votes.create({
+            data: { game_id: gameId, voter_name: voterName, ...votePayload },
+        });
+    }
 
     return { success: true };
 }
@@ -569,7 +708,7 @@ export async function markPaid(gameId: number, voterName: string): Promise<{ suc
 
 export async function closeVoting(gameId: number) {
     const authSession = await auth();
-    if (!authSession?.user) throw new Error('Not authorized');
+    requireAdmin(authSession);
 
     await prisma.voting_sessions.update({
         where: { game_id: gameId },
@@ -581,7 +720,7 @@ export async function closeVoting(gameId: number) {
 
 export async function openVoting(gameId: number, leagueId: number) {
     const authSession = await auth();
-    if (!authSession?.user) throw new Error('Not authorized');
+    requireAdmin(authSession);
 
     const existing = await prisma.voting_sessions.findUnique({ where: { game_id: gameId } });
     if (existing) {
@@ -600,7 +739,7 @@ export async function openVoting(gameId: number, leagueId: number) {
 
 export async function addResultToGame(leagueSlug: string, gameId: number, brancosScore: number, pretosScore: number) {
     const authSession = await auth();
-    if (!authSession?.user) throw new Error('Not authorized');
+    requireAdmin(authSession);
 
     const league = await prisma.leagues.findUnique({ where: { slug: leagueSlug } });
     if (!league) throw new Error('League not found');
@@ -677,7 +816,7 @@ export async function submitEloSuggestion(author: string | null, message: string
 
 export async function deleteEloSuggestion(id: number) {
     const session = await auth();
-    if (!session?.user) throw new Error('Apenas admins podem apagar sugestões');
+    requireAdmin(session);
 
     await prisma.elo_suggestions.delete({ where: { id } });
     revalidatePath('/players/elo');
@@ -719,7 +858,7 @@ export async function submitGameComment(gameId: number, author: string, message:
 
 export async function deleteGameComment(id: number) {
     const session = await auth();
-    if (!session?.user) throw new Error('Apenas admins podem apagar comentários');
+    requireAdmin(session);
 
     await prisma.game_comments.delete({ where: { id } });
     revalidatePath('/dashboard');

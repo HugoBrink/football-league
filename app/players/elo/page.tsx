@@ -1,5 +1,6 @@
 import { computeEloRatings, fetchEloSuggestions, getAllLeagues, getLeagueBySlug, getLeagueSeasons } from "@/app/lib/data";
 import { auth } from "@/auth";
+import { isAdmin } from "@/app/lib/authz";
 import Link from "next/link";
 import EloTable from "./EloTable";
 import EloSuggestionBox from "./EloSuggestionBox";
@@ -59,7 +60,7 @@ export default async function EloPage({ searchParams }: { searchParams: Promise<
 
             <EloSuggestionBox
                 suggestions={suggestions}
-                isAdmin={!!session?.user}
+                isAdmin={isAdmin(session)}
             />
         </div>
     );

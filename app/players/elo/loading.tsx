@@ -1,7 +1,7 @@
 import React from "react";
 
 function Shimmer({ className }: { className: string }) {
-    return <div className={`animate-pulse rounded bg-gray-300 ${className}`} />;
+    return <div className={`shimmer ${className}`} />;
 }
 
 export default function Loading() {
@@ -9,17 +9,15 @@ export default function Loading() {
         <div className="space-y-6">
             <div>
                 <Shimmer className="h-7 w-64 mb-2" />
-                <Shimmer className="h-4 w-96" />
+                <Shimmer className="h-4 w-96 max-w-full" />
             </div>
 
-            {/* Controls skeleton */}
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 bg-gray-50">
+            <div className="filter-bar">
                 <Shimmer className="h-7 w-28" />
                 <Shimmer className="h-7 w-28" />
                 <Shimmer className="h-7 w-32" />
             </div>
 
-            {/* Podium skeleton */}
             <div className="flex items-end justify-center gap-4 mb-2">
                 <div className="flex flex-col items-center gap-1">
                     <Shimmer className="h-6 w-6 rounded-full" />
@@ -41,9 +39,8 @@ export default function Loading() {
                 </div>
             </div>
 
-            {/* Table skeleton */}
-            <div className="rounded-lg border overflow-hidden">
-                <div className="bg-gray-50 flex gap-4 px-3 py-2 border-b">
+            <div className="data-table-wrap overflow-hidden">
+                <div className="flex gap-4 px-3 py-2 border-b border-white/[0.06] bg-white/[0.03]">
                     <Shimmer className="h-4 w-6" />
                     <Shimmer className="h-4 w-20" />
                     <Shimmer className="h-4 w-10" />
@@ -54,7 +51,7 @@ export default function Loading() {
                     <Shimmer className="h-4 w-8" />
                 </div>
                 {[...Array(10)].map((_, i) => (
-                    <div key={i} className="flex items-center gap-4 px-3 py-3 border-b border-gray-100 last:border-0">
+                    <div key={i} className="flex items-center gap-4 px-3 py-3 border-b border-white/[0.04] last:border-0">
                         <Shimmer className="h-4 w-6" />
                         <div className="flex-1 space-y-1">
                             <Shimmer className="h-4 w-24" />

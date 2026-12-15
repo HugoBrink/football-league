@@ -1,7 +1,7 @@
 import React from "react";
 
 function Shimmer({ className }: { className: string }) {
-    return <div className={`animate-pulse rounded bg-gray-300 ${className}`} />;
+    return <div className={`shimmer ${className}`} />;
 }
 
 export function LeagueTableSkeleton() {
@@ -18,9 +18,8 @@ export function LeagueTableSkeleton() {
             </div>
             <div className="mt-6">
                 <div className="inline-block min-w-full align-middle">
-                    <div className="sm:rounded-lg bg-gray-50 py-4">
-                        {/* Header row */}
-                        <div className="flex gap-4 px-6 pb-3 border-b border-gray-200">
+                    <div className="card py-4">
+                        <div className="flex gap-4 px-6 pb-3 border-b border-white/[0.06]">
                             <Shimmer className="h-4 w-6" />
                             <Shimmer className="h-4 w-20" />
                             <Shimmer className="h-4 w-12" />
@@ -28,9 +27,8 @@ export function LeagueTableSkeleton() {
                             <Shimmer className="h-4 w-12" />
                             <Shimmer className="h-4 w-12" />
                         </div>
-                        {/* Player rows */}
                         {[...Array(10)].map((_, i) => (
-                            <div key={i} className="flex items-center gap-4 px-6 py-3 border-b border-gray-100 last:border-0">
+                            <div key={i} className="flex items-center gap-4 px-6 py-3 border-b border-white/[0.04] last:border-0">
                                 <Shimmer className="h-4 w-6" />
                                 <Shimmer className="h-4 w-24" />
                                 <Shimmer className="h-4 w-10" />
@@ -57,7 +55,7 @@ export function GamesSkeleton() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {[...Array(6)].map((_, i) => (
-                    <div key={i} className="flex flex-col w-full border-2 border-gray-200 bg-white rounded-lg p-4 items-center gap-2 min-h-32">
+                    <div key={i} className="card p-4 flex flex-col w-full items-center gap-2 min-h-32">
                         <Shimmer className="h-4 w-28" />
                         <Shimmer className="h-3 w-20" />
                         <Shimmer className="h-4 w-32" />
@@ -83,7 +81,7 @@ export function TournamentSkeleton() {
                     <div key={round} className="flex flex-col gap-6 min-w-[200px]">
                         <Shimmer className="h-5 w-28 mx-auto" />
                         {[...Array(Math.max(1, 4 >> round))].map((_, j) => (
-                            <div key={j} className="border rounded-lg bg-white p-3 space-y-2">
+                            <div key={j} className="card p-3 space-y-2">
                                 <Shimmer className="h-3 w-20" />
                                 <Shimmer className="h-4 w-28" />
                                 <Shimmer className="h-3 w-8 mx-auto" />
@@ -108,8 +106,8 @@ export function GlobalStandingsSkeleton() {
             </div>
             <div className="mt-6">
                 <div className="inline-block min-w-full align-middle">
-                    <div className="sm:rounded-lg bg-gray-50 py-4">
-                        <div className="flex gap-4 px-6 pb-3 border-b border-gray-200">
+                    <div className="card py-4">
+                        <div className="flex gap-4 px-6 pb-3 border-b border-white/[0.06]">
                             <Shimmer className="h-4 w-6" />
                             <Shimmer className="h-4 w-20" />
                             <Shimmer className="h-4 w-16" />
@@ -118,7 +116,7 @@ export function GlobalStandingsSkeleton() {
                             <Shimmer className="h-4 w-12" />
                         </div>
                         {[...Array(8)].map((_, i) => (
-                            <div key={i} className="flex items-center gap-4 px-6 py-3 border-b border-gray-100 last:border-0">
+                            <div key={i} className="flex items-center gap-4 px-6 py-3 border-b border-white/[0.04] last:border-0">
                                 <Shimmer className="h-4 w-6" />
                                 <Shimmer className="h-4 w-24" />
                                 <Shimmer className="h-5 w-14 rounded-full" />

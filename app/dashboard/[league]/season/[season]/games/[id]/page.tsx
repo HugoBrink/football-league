@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
+import { isAdmin } from "@/app/lib/authz";
 
 export default async function Page({ params }: { params: Promise<{ id: string; season: string; league: string }> }) {
     const { id, season, league: leagueSlug } = await params;
@@ -45,16 +46,17 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
                     <GameEloBreakdownSwitch
                         teamSnapshot={eloSnapshotTeam}
                         opponentSnapshot={eloSnapshotOpponent}
+                        leagueSlug={leagueSlug}
                     />
                 </div>
             )}
 
             <div className="w-full mt-4 pt-4 border-t">
-                <GameVoteResults gameId={gameId} gameNumero={game.numero} leagueId={league.id} />
+                <GameVoteResults gameId={gameId} gameNumero={game.numero} leagueId={league.id} leagueSlug={leagueSlug} />
             </div>
 
             <div className="w-full max-w-2xl mx-auto mt-4">
-                <GameComments gameId={gameId} comments={comments} isAdmin={!!session?.user} />
+                <GameComments gameId={gameId} comments={comments} isAdmin={isAdmin(session)} />
             </div>
         </div>
     );
