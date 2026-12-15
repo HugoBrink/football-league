@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 :root {
   --background: #0a0e14;
   --background-subtle: #0f1419;
