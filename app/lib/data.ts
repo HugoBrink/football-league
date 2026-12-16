@@ -1451,6 +1451,40 @@ export async function fetchGamePlayerNames(gameId: number): Promise<string[]> {
     return [...ids].map(pid => nameById.get(pid) ?? pid).sort();
 }
 
+export type GameParticipantForVoting = { name: string; requiresLogin: boolean };
+
+/** Jogadores do jogo; `requiresLogin` quando têm email no perfil (voto só com Google). */
+export async function fetchGameParticipantsForVoting(
+    gameId: number,
+): Promise<GameParticipantForVoting[]> {
+    const game = await prisma.games.findUnique({ where: { id: gameId } });
+    if (!game) return [];
+
+    const allPlayers = await prisma.players.findMany({
+        where: { league_id: game.league_id },
+        select: { id: true, name: true, email: true },
+    });
+    const byId = new Map(allPlayers.map(p => [String(p.id), p]));
+
+    const brancosRaw: string[] = (game.brancos_players as any[])?.map(String) ?? [];
+    const pretosRaw: string[] = (game.pretos_players as any[])?.map(String) ?? [];
+    const ids = new Set([...brancosRaw]);
+    for (const pid of pretosRaw) ids.add(pid);
+    if (game.brancos_captain) ids.add(String(game.brancos_captain));
+    if (game.pretos_captain) ids.add(String(game.pretos_captain));
+
+    const out: GameParticipantForVoting[] = [];
+    for (const pid of ids) {
+        const p = byId.get(pid);
+        const name = p?.name ?? pid;
+        out.push({
+            name,
+            requiresLogin: !!(p?.email && p.email.trim()),
+        });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+}
+
 export type GameTeamPlayer = { name: string; elo: number; isCaptain: boolean };
 export type GameTeamsInfo = {
     brancos: GameTeamPlayer[];

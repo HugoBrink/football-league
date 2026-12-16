@@ -37,7 +37,7 @@ export default function LoginForm({ authError, callbackUrl }: { authError?: stri
 
             <p className="text-center text-xs text-muted">
                 {voteLogin
-                    ? 'A votação só aceita Google — o mesmo Gmail que está no teu perfil de jogador.'
+                    ? 'Obrigatório apenas se o admin associou Gmail ao teu perfil. Sem email no perfil, podes votar na página do jogo ao escolher o teu nome.'
                     : 'Jogadores: usa o Gmail que o admin associou ao teu perfil.'}
             </p>
 

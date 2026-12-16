@@ -37,7 +37,7 @@ export default async function LoginPage({
                     <h1 className="text-2xl font-bold tracking-tight">Grupeta do Futebol</h1>
                     <p className="text-sm text-muted mt-1">
                         {callbackUrl?.startsWith('/vote/')
-                            ? 'Entra com Google para votar no jogo'
+                            ? 'Se o teu perfil tem Gmail, entra com Google para votar'
                             : 'Entra com o teu Gmail ou como admin'}
                     </p>
                 </div>

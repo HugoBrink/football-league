@@ -1,5 +1,6 @@
 import {
     fetchGameByNumero,
+    fetchGameParticipantsForVoting,
     fetchGamePlayerNames,
     fetchGameTeamsWithElo,
     fetchGameVoteForVoter,
@@ -9,10 +10,10 @@ import {
     gameVoteHasBallots,
     getAllLeagues,
 } from "@/app/lib/data";
-import { resolveSessionVoterForGame } from "@/app/lib/authz";
+import { isAdmin, resolveSessionVoterForGame } from "@/app/lib/authz";
 import { formatFeeEuros, resolvePlayerFeeCents } from "@/app/lib/playerFee";
 import { auth } from "@/auth";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import VoteForm from "./VoteForm";
 
 export const dynamic = 'force-dynamic';
@@ -23,18 +24,17 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
     if (isNaN(numero)) notFound();
 
     const authSession = await auth();
-    if (!authSession?.user?.email) {
-        redirect(`/login?callbackUrl=${encodeURIComponent(`/vote/${gameIdStr}`)}`);
-    }
+    const loginUrl = `/login?callbackUrl=${encodeURIComponent(`/vote/${gameIdStr}`)}`;
 
     const game = await fetchGameByNumero(numero);
     if (!game) notFound();
 
     const gameId = game.id as number;
 
-    const [votingSession, playerNames, teamsWithElo, voters, leagues] = await Promise.all([
+    const [votingSession, playerNames, participants, teamsWithElo, voters, leagues] = await Promise.all([
         fetchVotingSession(gameId),
         fetchGamePlayerNames(gameId),
+        fetchGameParticipantsForVoting(gameId),
         fetchGameTeamsWithElo(gameId),
         fetchVoterNames(gameId),
         getAllLeagues(),
@@ -50,7 +50,14 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
     const hasResult = game.brancos_score != null && game.pretos_score != null;
     const voterSet = new Set(voters);
 
-    const voterResolved = resolveSessionVoterForGame(authSession, game.league_id, playerNames);
+    const voterResolved = authSession?.user?.email
+        ? resolveSessionVoterForGame(authSession, game.league_id, playerNames)
+        : { ok: false as const, error: '' };
+    const guestEligibleNames = participants.filter(p => !p.requiresLogin).map(p => p.name);
+    const allRequireLogin =
+        participants.length > 0 && participants.every(p => p.requiresLogin);
+    const adminSession = isAdmin(authSession);
+
     let existingVote = null;
     if (voterResolved.ok) {
         existingVote = await fetchGameVoteForVoter(gameId, voterResolved.voterName);
@@ -130,16 +137,18 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
                         Votação não disponível para este jogo.
                     </div>
                 ) : isOpen ? (
-                    !voterResolved.ok ? (
+                    adminSession && !voterResolved.ok ? (
                         <div className="card p-6 text-center space-y-2">
-                            <p className="text-sm text-red-300">{voterResolved.error}</p>
+                            <p className="text-sm text-red-300">
+                                O login admin não serve para votar. Sai da conta e entra com Google usando o Gmail do teu perfil de jogador.
+                            </p>
                             {gameDetailUrl && (
                                 <a href={gameDetailUrl} className="text-sm text-accent hover:underline">
                                     Voltar ao jogo
                                 </a>
                             )}
                         </div>
-                    ) : alreadyVoted ? (
+                    ) : voterResolved.ok && alreadyVoted ? (
                         <div className="card p-6 text-center space-y-2">
                             <div className="text-3xl">🗳️</div>
                             <h2 className="font-semibold">Já votaste</h2>
@@ -147,15 +156,40 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
                                 O teu voto em <span className="font-medium text-[var(--foreground)]">{voterResolved.voterName}</span> está registado.
                             </p>
                         </div>
-                    ) : (
+                    ) : voterResolved.ok ? (
                         <VoteForm
                             gameId={gameId}
                             voterName={voterResolved.voterName}
                             playerNames={playerNames}
+                            ballotedVoters={voters}
                             gameDetailUrl={gameDetailUrl}
                             initialHasPaid={existingVote?.has_paid ?? false}
                             feeLabel={feeLabel}
+                            loginUrl={loginUrl}
                         />
+                    ) : allRequireLogin ? (
+                        <div className="card p-6 text-center space-y-3">
+                            <p className="text-sm text-muted">
+                                Neste jogo, todos os jogadores têm Gmail no perfil. Inicia sessão para votar — ninguém pode votar por ti.
+                            </p>
+                            <a href={loginUrl} className="btn-primary inline-flex px-4 py-2 text-sm">
+                                Entrar com Google
+                            </a>
+                        </div>
+                    ) : guestEligibleNames.length > 0 ? (
+                        <VoteForm
+                            gameId={gameId}
+                            guestEligibleNames={guestEligibleNames}
+                            playerNames={playerNames}
+                            ballotedVoters={voters}
+                            gameDetailUrl={gameDetailUrl}
+                            feeLabel={feeLabel}
+                            loginUrl={loginUrl}
+                        />
+                    ) : (
+                        <div className="card p-6 text-center space-y-2">
+                            <p className="text-sm text-muted">Não há jogadores elegíveis para voto neste momento.</p>
+                        </div>
                     )
                 ) : results ? (
                     <div className="card p-4 space-y-4">

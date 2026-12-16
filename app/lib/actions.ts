@@ -11,9 +11,9 @@ import { getWinningAndLosingTeams } from "../helpers/functions";
 import prisma from "./client";
 import { Game, TEAM_SIZES } from "./definitions";
 import { advanceWinnerAfterMatch, revertCupDecisionsFromGame, updateMatchFromGame } from "./tournament";
-import { canManagePlayerProfile, requireAdmin, resolveSessionVoterForGame } from "./authz";
+import { canManagePlayerProfile, requireAdmin, resolveVoteSubmission } from "./authz";
 import { normalizeEmail } from "./playerAuth";
-import { fetchGamePlayerNames } from "./data";
+import { fetchGameParticipantsForVoting } from "./data";
 import { parseFeeEurosInput } from "./playerFee";
 
 const allowedTeamSizes = new Set<number>(TEAM_SIZES);
@@ -684,6 +684,7 @@ export async function signInWithGoogle(redirectTo?: string) {
 
 const voteSchema = z.object({
     gameId: z.number(),
+    voterName: z.string().optional(),
     bestPlayer: z.string().nullable(),
     disruptor: z.string().nullable(),
     wall: z.string().nullable(),
@@ -702,6 +703,7 @@ function voteRecordHasBallots(v: {
 
 export async function submitVote(data: {
     gameId: number;
+    voterName?: string;
     bestPlayer: string | null;
     disruptor: string | null;
     wall: string | null;
@@ -711,7 +713,7 @@ export async function submitVote(data: {
     const parsed = voteSchema.safeParse(data);
     if (!parsed.success) return { success: false, error: 'Dados inválidos.' };
 
-    const { gameId, bestPlayer, disruptor, wall, bestGoal, hasPaid } = parsed.data;
+    const { gameId, voterName: claimedVoterName, bestPlayer, disruptor, wall, bestGoal, hasPaid } = parsed.data;
 
     const authSession = await auth();
     const game = await prisma.games.findUnique({
@@ -720,8 +722,8 @@ export async function submitVote(data: {
     });
     if (!game) return { success: false, error: 'Jogo não encontrado.' };
 
-    const participants = await fetchGamePlayerNames(gameId);
-    const resolved = resolveSessionVoterForGame(authSession, game.league_id, participants);
+    const participants = await fetchGameParticipantsForVoting(gameId);
+    const resolved = resolveVoteSubmission(authSession, game.league_id, participants, claimedVoterName);
     if (!resolved.ok) return { success: false, error: resolved.error };
     const voterName = resolved.voterName;
 

@@ -61,3 +61,55 @@ export function resolveSessionVoterForGame(
     }
     return { ok: true, voterName: matches[0].name }
 }
+
+export type VoteParticipant = { name: string; requiresLogin: boolean }
+
+/**
+ * Conta Google → só o próprio jogador (sessão). Sem conta → nome escolhido na lista, validado no servidor.
+ */
+export function resolveVoteSubmission(
+    session: Session | null | undefined,
+    leagueId: number,
+    participants: VoteParticipant[],
+    claimedVoterName?: string | null,
+): { ok: true; voterName: string } | { ok: false; error: string } {
+    const participantNames = participants.map(p => p.name)
+    const mustUseGoogle = new Set(participants.filter(p => p.requiresLogin).map(p => p.name))
+
+    const sessionVoter = resolveSessionVoterForGame(session, leagueId, participantNames)
+    if (sessionVoter.ok) {
+        const claimed = claimedVoterName?.trim()
+        if (claimed && claimed !== sessionVoter.voterName) {
+            return {
+                ok: false,
+                error: `Estás autenticado como ${sessionVoter.voterName}. Não podes votar por outra pessoa.`,
+            }
+        }
+        return sessionVoter
+    }
+
+    if (session?.user?.email && isAdmin(session)) {
+        return {
+            ok: false,
+            error: 'O login admin não serve para votar. Sai da conta e entra com Google usando o Gmail associado ao teu perfil de jogador.',
+        }
+    }
+
+    const name = claimedVoterName?.trim()
+    if (!name) {
+        return { ok: false, error: 'Escolhe o teu nome na lista.' }
+    }
+
+    if (!participantNames.includes(name)) {
+        return { ok: false, error: 'Esse jogador não participou neste jogo.' }
+    }
+
+    if (mustUseGoogle.has(name)) {
+        return {
+            ok: false,
+            error: `${name} tem conta Google associada. Inicia sessão com esse Gmail para votar — ninguém pode votar por essa pessoa.`,
+        }
+    }
+
+    return { ok: true, voterName: name }
+}
