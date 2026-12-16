@@ -1,6 +1,14 @@
 'use client'
 
 import PlayerLink from './PlayerLink'
+import {
+    gameTeamColumn,
+    gameTeamHeader,
+    gameTeamList,
+    gameTeamPair,
+    gameTeamRow,
+    gameTeamPlayerLink,
+} from './gameTeamLayout'
 
 type PlayerEloSnapshot = {
     name: string
@@ -31,7 +39,7 @@ function DeltaBadge({ delta }: { delta: number }) {
     )
 }
 
-function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet, paidSet, mode, leagueSlug }: {
+function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet, paidSet, paidFeeLabel, mode, leagueSlug }: {
     label: string
     players: PlayerEloSnapshot[]
     avgBefore: number
@@ -39,6 +47,7 @@ function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet,
     labelColor: string
     voterSet?: Set<string>
     paidSet?: Set<string>
+    paidFeeLabel?: string
     mode: EloBreakdownMode
     leagueSlug: string
 }) {
@@ -46,10 +55,10 @@ function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet,
     const allSameDelta = players.length > 0 && players.every(p => p.delta === players[0].delta)
 
     return (
-        <div className="flex-1 min-w-0">
-            <div className={`text-center rounded-t-xl py-2 px-3 ${labelColor}`}>
+        <div className={gameTeamColumn}>
+            <div className={`${gameTeamHeader} ${labelColor}`}>
                 <div className="font-bold text-sm">{label}</div>
-                <div className="flex items-center justify-center gap-2 mt-1 flex-wrap text-xs">
+                <div className="mt-1 flex items-center justify-center gap-2 text-xs">
                     <span className="text-muted">Média equipa:</span>
                     <span className="font-semibold">{avgBefore}</span>
                     <span className="text-white/30">→</span>
@@ -58,14 +67,22 @@ function TeamColumn({ label, players, avgBefore, avgAfter, labelColor, voterSet,
                 </div>
             </div>
 
-            <div className="card-subtle border-t-0 rounded-t-none divide-y divide-white/[0.06]">
+            <div className={gameTeamList}>
                 {players.map(p => (
-                    <div key={p.name} className="flex items-center gap-2 px-3 py-2 text-sm">
-                        <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1">
-                            <PlayerLink name={p.name} leagueSlug={leagueSlug} size="xs" />
+                    <div key={p.name} className={gameTeamRow}>
+                        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+                            <PlayerLink
+                                name={p.name}
+                                leagueSlug={leagueSlug}
+                                size="xs"
+                                photoEmphasis="compact"
+                                className={gameTeamPlayerLink}
+                            />
                             {p.isCaptain && <span className="text-xs text-amber-400/90" title="Capitão">©</span>}
                             {voterSet?.has(p.name) && <span className="text-xs" title="Votou">🗳️</span>}
-                            {paidSet?.has(p.name) && <span className="text-xs" title="Pagou 5.90€">💰</span>}
+                            {paidSet?.has(p.name) && (
+                                <span className="text-xs" title={paidFeeLabel ? `Pagou ${paidFeeLabel}` : 'Pagou'}>💰</span>
+                            )}
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-muted tabular-nums shrink-0">
                             <span>{p.eloBefore}</span>
@@ -86,12 +103,14 @@ export default function GameEloBreakdown({
     snapshot,
     voterSet,
     paidSet,
+    paidFeeLabel,
     mode = 'team',
     leagueSlug,
 }: {
     snapshot: GameEloSnapshot
     voterSet?: Set<string>
     paidSet?: Set<string>
+    paidFeeLabel?: string
     mode?: EloBreakdownMode
     leagueSlug: string
 }) {
@@ -110,7 +129,7 @@ export default function GameEloBreakdown({
                     {favoriteLabel} ({Math.abs(eloDiff)} pts diferença)
                 </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className={gameTeamPair}>
                 <TeamColumn
                     label="Brancos"
                     players={snapshot.brancos}
@@ -119,6 +138,7 @@ export default function GameEloBreakdown({
                     labelColor="team-brancos rounded-t-xl"
                     voterSet={voterSet}
                     paidSet={paidSet}
+                    paidFeeLabel={paidFeeLabel}
                     mode={mode}
                     leagueSlug={leagueSlug}
                 />
@@ -130,6 +150,7 @@ export default function GameEloBreakdown({
                     labelColor="team-pretos rounded-t-xl"
                     voterSet={voterSet}
                     paidSet={paidSet}
+                    paidFeeLabel={paidFeeLabel}
                     mode={mode}
                     leagueSlug={leagueSlug}
                 />

@@ -1,18 +1,28 @@
 'use client'
 
-import { Settings, CalendarPlus } from 'lucide-react';
-import { startNewSeason } from '@/app/lib/actions';
+import { Settings, CalendarPlus, Euro } from 'lucide-react';
+import { startNewSeason, updateLeagueDefaultPlayerFee } from '@/app/lib/actions';
+import { centsToEurosInputValue } from '@/app/lib/playerFee';
 import { useState, useRef, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 
 type Props = {
     leagueSlug: string;
     currentSeason: number;
+    defaultPlayerFeeCents: number;
 };
 
-export default function AdminMenu({ leagueSlug, currentSeason }: Props) {
+export default function AdminMenu({ leagueSlug, currentSeason, defaultPlayerFeeCents }: Props) {
     const [open, setOpen] = useState(false);
     const [isPending, startTransition] = useTransition();
+    const [feeValue, setFeeValue] = useState(centsToEurosInputValue(defaultPlayerFeeCents));
+    const [feeError, setFeeError] = useState<string | null>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const router = useRouter();
+
+    useEffect(() => {
+        setFeeValue(centsToEurosInputValue(defaultPlayerFeeCents));
+    }, [defaultPlayerFeeCents]);
 
     useEffect(() => {
         function handleClickOutside(e: MouseEvent) {
@@ -40,30 +50,70 @@ export default function AdminMenu({ leagueSlug, currentSeason }: Props) {
         setOpen(false);
     };
 
+    const handleSaveDefaultFee = () => {
+        setFeeError(null);
+        startTransition(async () => {
+            const res = await updateLeagueDefaultPlayerFee(leagueSlug, feeValue);
+            if (!res.success) {
+                setFeeError(res.error ?? 'Erro');
+                return;
+            }
+            router.refresh();
+        });
+    };
+
     return (
         <div className="relative" ref={menuRef}>
             <button
+                type="button"
                 onClick={() => setOpen(!open)}
-                className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-white/10 transition-colors border border-white/10"
                 title="Admin"
             >
                 <Settings className="w-5 h-5" />
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
-                    <div className="px-3 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <div className="absolute right-0 top-full mt-1 w-72 card p-2 z-50 shadow-xl space-y-1">
+                    <div className="px-2 py-1.5 text-xs font-semibold text-muted uppercase tracking-wider">
                         Admin
                     </div>
+                    <div className="px-2 py-2 border-b border-white/[0.06] space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                            <Euro className="w-4 h-4 text-accent shrink-0" />
+                            Valor predefinido por jogo
+                        </div>
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                className="input-field flex-1 text-sm py-1.5"
+                                value={feeValue}
+                                onChange={e => setFeeValue(e.target.value)}
+                                aria-label="Valor predefinido em euros"
+                            />
+                            <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={handleSaveDefaultFee}
+                                className="btn-primary text-xs py-1.5 px-2 shrink-0"
+                            >
+                                OK
+                            </button>
+                        </div>
+                        {feeError && <p className="text-xs text-red-400">{feeError}</p>}
+                        <p className="text-[10px] text-muted">Usado em jogos novos sem valor próprio.</p>
+                    </div>
                     <button
+                        type="button"
                         onClick={handleNewSeason}
                         disabled={isPending}
-                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors text-left"
+                        className="w-full flex items-center gap-2.5 px-2 py-2.5 text-sm hover:bg-white/[0.04] disabled:opacity-50 transition-colors text-left rounded-lg"
                     >
-                        <CalendarPlus className="w-4 h-4 text-emerald-600" />
+                        <CalendarPlus className="w-4 h-4 text-emerald-400 shrink-0" />
                         <div>
                             <p className="font-medium">Iniciar Nova Season</p>
-                            <p className="text-xs text-gray-500">Avanca para a Season {currentSeason + 1}</p>
+                            <p className="text-xs text-muted">Avança para a Season {currentSeason + 1}</p>
                         </div>
                     </button>
                 </div>

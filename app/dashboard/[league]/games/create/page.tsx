@@ -42,6 +42,7 @@ export default async function Page({ params }: { params: Promise<{ league: strin
             leagueSlug={leagueSlug}
             leagueId={league.id}
             playerElos={playerElos}
+            defaultPlayerFeeCents={league.default_player_fee_cents}
         />
     );
 }

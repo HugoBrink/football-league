@@ -16,6 +16,7 @@ function GoogleIcon() {
 }
 
 export default function LoginForm({ authError, callbackUrl }: { authError?: string; callbackUrl?: string }) {
+    const voteLogin = Boolean(callbackUrl?.startsWith('/vote/'));
     const [errorMessage, formAction, isPending] = useActionState(
         authenticate,
         undefined,
@@ -34,56 +35,66 @@ export default function LoginForm({ authError, callbackUrl }: { authError?: stri
                 {googlePending ? 'A redirecionar…' : 'Continuar com Google'}
             </button>
 
-            <p className="text-center text-xs text-muted">Jogadores: usa o Gmail que o admin associou ao teu perfil.</p>
+            <p className="text-center text-xs text-muted">
+                {voteLogin
+                    ? 'A votação só aceita Google — o mesmo Gmail que está no teu perfil de jogador.'
+                    : 'Jogadores: usa o Gmail que o admin associou ao teu perfil.'}
+            </p>
 
-            <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-white/10" />
-                <span className="text-xs text-muted uppercase tracking-wider">Admin</span>
-                <div className="flex-1 h-px bg-white/10" />
-            </div>
+            {!voteLogin && (
+                <>
+                    <div className="flex items-center gap-3">
+                        <div className="flex-1 h-px bg-white/10" />
+                        <span className="text-xs text-muted uppercase tracking-wider">Admin</span>
+                        <div className="flex-1 h-px bg-white/10" />
+                    </div>
 
-            <form action={formAction} className="space-y-3">
-                {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
-                <div className="card p-6 sm:p-8">
-                    <h2 className="mb-4 text-lg font-bold">Login admin</h2>
-                    <div className="w-full space-y-4">
-                        <div>
-                            <label className="mb-2 block text-xs font-medium text-muted" htmlFor="email">
-                                Email
-                            </label>
-                            <input
-                                className="input-field"
-                                id="email"
-                                type="email"
-                                name="email"
-                                placeholder="admin@..."
-                                required
-                            />
+                    <form action={formAction} className="space-y-3">
+                        {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
+                        <div className="card p-6 sm:p-8">
+                            <h2 className="mb-4 text-lg font-bold">Login admin</h2>
+                            <div className="w-full space-y-4">
+                                <div>
+                                    <label className="mb-2 block text-xs font-medium text-muted" htmlFor="email">
+                                        Email
+                                    </label>
+                                    <input
+                                        className="input-field"
+                                        id="email"
+                                        type="email"
+                                        name="email"
+                                        placeholder="admin@..."
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="mb-2 block text-xs font-medium text-muted" htmlFor="password">
+                                        Password
+                                    </label>
+                                    <input
+                                        className="input-field"
+                                        id="password"
+                                        type="password"
+                                        name="password"
+                                        placeholder="••••••••"
+                                        required
+                                        minLength={6}
+                                    />
+                                </div>
+                            </div>
+                            <button className="mt-6 w-full btn-primary disabled:opacity-50" aria-disabled={isPending}>
+                                {isPending ? 'A entrar…' : 'Entrar'}
+                            </button>
+                            <div className="flex min-h-8 items-end flex-col gap-1" aria-live="polite" aria-atomic="true">
+                                {authError && <p className="text-sm text-red-400">{authError}</p>}
+                                {errorMessage && <p className="text-sm text-red-400">{errorMessage}</p>}
+                            </div>
                         </div>
-                        <div>
-                            <label className="mb-2 block text-xs font-medium text-muted" htmlFor="password">
-                                Password
-                            </label>
-                            <input
-                                className="input-field"
-                                id="password"
-                                type="password"
-                                name="password"
-                                placeholder="••••••••"
-                                required
-                                minLength={6}
-                            />
-                        </div>
-                    </div>
-                    <button className="mt-6 w-full btn-primary disabled:opacity-50" aria-disabled={isPending}>
-                        {isPending ? 'A entrar…' : 'Entrar'}
-                    </button>
-                    <div className="flex min-h-8 items-end flex-col gap-1" aria-live="polite" aria-atomic="true">
-                        {authError && <p className="text-sm text-red-400">{authError}</p>}
-                        {errorMessage && <p className="text-sm text-red-400">{errorMessage}</p>}
-                    </div>
-                </div>
-            </form>
+                    </form>
+                </>
+            )}
+
+            {voteLogin && authError && <p className="text-sm text-red-400 text-center">{authError}</p>}
         </div>
     );
 }

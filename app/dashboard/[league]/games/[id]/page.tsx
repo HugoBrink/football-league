@@ -15,6 +15,16 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { isAdmin } from "@/app/lib/authz";
 import PlayerLink from "@/app/components/PlayerLink";
+import {
+    gameTeamColumn,
+    gameTeamHeader,
+    gameTeamList,
+    gameTeamPair,
+    gameTeamRow,
+    gameTeamPlayerLink,
+} from "@/app/components/gameTeamLayout";
+import GamePlayerFeeEditor from "@/app/components/GamePlayerFeeEditor";
+import { formatFeeEuros, resolvePlayerFeeCents } from "@/app/lib/playerFee";
 
 export default async function Page({ params }: { params: Promise<{ id: string; league: string }> }) {
     const { id, league: leagueSlug } = await params;
@@ -52,6 +62,8 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
     const voterSet = new Set(voters);
     const paidSet = new Set(paidPlayers);
     const admin = isAdmin(session);
+    const playerFeeCents = resolvePlayerFeeCents(game, league);
+    const feeLabel = formatFeeEuros(playerFeeCents);
 
     return (
         <div className="w-full flex flex-col items-center gap-2">
@@ -83,26 +95,32 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                                 return <p className="text-xs text-gray-500">{label} ({Math.abs(diff)} pts diferença)</p>;
                             })()}
                         </div>
-                        <div className="flex gap-4">
+                        <div className={gameTeamPair}>
                             {[
-                                { label: 'Brancos', players: teamsWithElo.brancos, avg: teamsWithElo.brancosAvg, bg: 'team-brancos rounded-t-xl' },
-                                { label: 'Pretos', players: teamsWithElo.pretos, avg: teamsWithElo.pretosAvg, bg: 'team-pretos rounded-t-xl' },
+                                { label: 'Brancos', players: teamsWithElo.brancos, avg: teamsWithElo.brancosAvg, bg: 'team-brancos' },
+                                { label: 'Pretos', players: teamsWithElo.pretos, avg: teamsWithElo.pretosAvg, bg: 'team-pretos' },
                             ].map(team => (
-                                <div key={team.label} className="flex-1 min-w-0">
-                                    <div className={`text-center rounded-t-lg py-2 px-3 ${team.bg}`}>
+                                <div key={team.label} className={gameTeamColumn}>
+                                    <div className={`${gameTeamHeader} ${team.bg}`}>
                                         <div className="font-bold text-sm">{team.label}</div>
-                                        <div className="text-xs mt-1 opacity-70">Elo médio: {team.avg}</div>
+                                        <div className="mt-1 text-xs opacity-70">Elo médio: {team.avg}</div>
                                     </div>
-                                    <div className="card-subtle border-t-0 rounded-t-none divide-y divide-white/[0.06]">
+                                    <div className={gameTeamList}>
                                         {team.players.map(p => (
-                                            <div key={p.name} className="flex items-center gap-2 px-3 py-2 text-sm">
-                                                <span className="flex-1 min-w-0 flex items-center gap-1 flex-wrap">
-                                                    <PlayerLink name={p.name} leagueSlug={leagueSlug} size="xs" />
-                                                    {p.isCaptain && <span className="text-xs text-amber-400/90">©</span>}
+                                            <div key={p.name} className={gameTeamRow}>
+                                                <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+                                                    <PlayerLink
+                                                        name={p.name}
+                                                        leagueSlug={leagueSlug}
+                                                        size="xs"
+                                                        photoEmphasis="compact"
+                                                        className={gameTeamPlayerLink}
+                                                    />
+                                                    {p.isCaptain && <span className="shrink-0 text-xs text-amber-400/90">©</span>}
                                                 </span>
-                                                <span className="text-xs text-muted tabular-nums">{p.elo}</span>
-                                                {voterSet.has(p.name) && <span title="Votou" className="text-xs">🗳️</span>}
-                                                {paidSet.has(p.name) && <span title="Pagou 5.90€" className="text-xs">💰</span>}
+                                                <span className="shrink-0 text-xs text-muted tabular-nums">{p.elo}</span>
+                                                {voterSet.has(p.name) && <span title="Votou" className="shrink-0 text-xs">🗳️</span>}
+                                                {paidSet.has(p.name) && <span title={`Pagou ${feeLabel}`} className="shrink-0 text-xs">💰</span>}
                                             </div>
                                         ))}
                                     </div>
@@ -128,6 +146,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                         opponentSnapshot={eloSnapshotOpponent}
                         voterSet={voterSet}
                         paidSet={paidSet}
+                        paidFeeLabel={feeLabel}
                         leagueSlug={leagueSlug}
                     />
                 </div>
@@ -165,11 +184,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
             {admin && playerNames.length > 0 && (
                 <div className="w-full max-w-md mx-auto mt-4 card p-4 space-y-3">
                     <h3 className="font-semibold text-center text-sm">
-                        💰 Pagamentos
-                        <span className="ml-1 font-normal text-xs text-gray-400">
+                        💰 Pagamentos · {feeLabel}
+                        <span className="ml-1 font-normal text-xs text-muted">
                             ({paidPlayers.length}/{playerNames.length} pagos)
                         </span>
                     </h3>
+                    <GamePlayerFeeEditor gameId={gameId} leagueSlug={leagueSlug} feeCents={playerFeeCents} />
                     <div className="space-y-1.5">
                         {playerNames.map(name => (
                             <AdminPaymentToggle

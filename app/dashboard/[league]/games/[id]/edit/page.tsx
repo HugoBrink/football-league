@@ -1,6 +1,7 @@
 import { updateGame, createPlayerInline } from "@/app/lib/actions";
 import { fetchActiveTournamentMatches } from "@/app/lib/tournament";
 import { fetchGame, fetchPlayerElosById, fetchPlayers, getLeagueBySlug } from "@/app/lib/data";
+import { resolvePlayerFeeCents } from "@/app/lib/playerFee";
 import GameForm from "@/app/components/GameForm";
 import { notFound } from "next/navigation";
 
@@ -59,7 +60,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; l
                 tournamentMatchId: tournamentMatch?.id,
                 numero: game.numero,
                 noResult: game.brancos_score == null,
+                playerFeeCents: resolvePlayerFeeCents(game, league),
             }}
+            defaultPlayerFeeCents={league.default_player_fee_cents}
         />
     );
 }

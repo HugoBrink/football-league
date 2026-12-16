@@ -10,6 +10,7 @@ type Props = {
     playerNames: string[]
     gameDetailUrl?: string | null
     initialHasPaid?: boolean
+    feeLabel: string
 }
 
 export default function VoteForm({
@@ -18,6 +19,7 @@ export default function VoteForm({
     playerNames,
     gameDetailUrl,
     initialHasPaid = false,
+    feeLabel,
 }: Props) {
     const [hasPaid, setHasPaid] = useState(initialHasPaid)
     const [bestPlayer, setBestPlayer] = useState('')
@@ -97,7 +99,7 @@ export default function VoteForm({
                     className="w-4 h-4 rounded"
                 />
                 <div>
-                    <span className="text-sm font-medium">{hasPaid ? '✅' : '💰'} Já paguei (5,90€)</span>
+                    <span className="text-sm font-medium">{hasPaid ? '✅' : '💰'} Já paguei ({feeLabel})</span>
                     <p className="text-xs text-muted">Confirma que fizeste o pagamento para este jogo</p>
                 </div>
             </label>
