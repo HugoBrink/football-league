@@ -34,7 +34,11 @@ export default async function LeagueDashboard({ params }: { params: Promise<{ le
                     <Add type="players" leagueSlug={leagueSlug} />
                     <Add type="games" leagueSlug={leagueSlug} />
                     {isAdmin(session) && (
-                        <AdminMenu leagueSlug={leagueSlug} currentSeason={league.current_season} />
+                        <AdminMenu
+                            leagueSlug={leagueSlug}
+                            currentSeason={league.current_season}
+                            defaultPlayerFeeCents={league.default_player_fee_cents}
+                        />
                     )}
                 </div>
             </div>

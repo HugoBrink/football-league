@@ -8,7 +8,7 @@ function rankStyle(index: number) {
             medal: '🥇',
             glow: 'shadow-[inset_4px_0_0_#fbbf24]',
             rowBg: 'bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent',
-            linkSize: 'lg' as const,
+            linkSize: 'sm' as const,
         };
     }
     if (index === 1) {
@@ -16,7 +16,7 @@ function rankStyle(index: number) {
             medal: '🥈',
             glow: 'shadow-[inset_4px_0_0_#94a3b8]',
             rowBg: 'bg-gradient-to-r from-slate-400/10 via-slate-400/5 to-transparent',
-            linkSize: 'md' as const,
+            linkSize: 'xs' as const,
         };
     }
     if (index === 2) {
@@ -24,14 +24,14 @@ function rankStyle(index: number) {
             medal: '🥉',
             glow: 'shadow-[inset_4px_0_0_#fb923c]',
             rowBg: 'bg-gradient-to-r from-orange-500/10 via-orange-500/5 to-transparent',
-            linkSize: 'md' as const,
+            linkSize: 'xs' as const,
         };
     }
     return {
         medal: null,
         glow: '',
         rowBg: '',
-        linkSize: 'sm' as const,
+        linkSize: 'xs' as const,
     };
 }
 
@@ -65,6 +65,7 @@ export default function Table({ players, leagueSlug }: { players: Player[]; leag
                                     name={player.name}
                                     leagueSlug={leagueSlug}
                                     size={rs.linkSize}
+                                    photoEmphasis="compact"
                                     className="flex-1 min-w-0"
                                 />
                                 <div className="text-right shrink-0">
@@ -126,7 +127,7 @@ export default function Table({ players, leagueSlug }: { players: Player[]; leag
                                 const isPodium = index < 3;
                                 return (
                                     <tr key={player.name} className={`${rs.glow} ${rs.rowBg}`}>
-                                        <td className={`pl-6 tabular-nums ${isPodium ? 'py-5' : 'py-3.5'}`}>
+                                        <td className="pl-6 tabular-nums py-3.5">
                                             <span className="inline-flex items-center gap-1.5 font-bold text-muted">
                                                 {rs.medal ? (
                                                     <span className="text-xl">{rs.medal}</span>
@@ -135,27 +136,28 @@ export default function Table({ players, leagueSlug }: { players: Player[]; leag
                                                 )}
                                             </span>
                                         </td>
-                                        <td className={`pr-4 min-w-[200px] ${isPodium ? 'py-5' : 'py-3.5'}`}>
+                                        <td className="pr-4 min-w-[200px] py-3.5">
                                             <PlayerLink
                                                 name={player.name}
                                                 leagueSlug={leagueSlug}
                                                 size={rs.linkSize}
+                                                photoEmphasis="compact"
                                             />
                                         </td>
-                                        <td className={`text-center ${isPodium ? 'py-5' : 'py-3.5'}`}>
+                                        <td className="text-center py-3.5">
                                             <span
-                                                className={`inline-flex justify-center font-black tabular-nums px-2.5 py-1 rounded-lg ${isPodium ? 'text-lg min-w-[3rem]' : 'text-base min-w-[2.5rem]'}`}
+                                                className={`inline-flex justify-center font-black tabular-nums px-2.5 py-1 rounded-lg ${isPodium ? 'text-base min-w-[2.75rem]' : 'text-base min-w-[2.5rem]'}`}
                                                 style={{ color: theme.accent, background: theme.accentMuted }}
                                             >
                                                 {player.points}
                                             </span>
                                         </td>
-                                        <td className={`text-center tabular-nums text-muted ${isPodium ? 'py-5' : 'py-3.5'}`}>{player.games}</td>
-                                        <td className={`text-center tabular-nums font-semibold text-emerald-400/90 ${isPodium ? 'py-5' : 'py-3.5'}`}>{player.wins}</td>
-                                        <td className={`text-center tabular-nums text-red-400/80 ${isPodium ? 'py-5' : 'py-3.5'}`}>{player.losses}</td>
-                                        <td className={`text-center tabular-nums ${isPodium ? 'py-5' : 'py-3.5'}`}>{player.draws}</td>
-                                        <td className={`text-center tabular-nums ${isPodium ? 'py-5' : 'py-3.5'}`}>{player.goals_diff}</td>
-                                        <td className={`pr-6 text-center tabular-nums text-muted ${isPodium ? 'py-5' : 'py-3.5'}`}>
+                                        <td className="text-center tabular-nums text-muted py-3.5">{player.games}</td>
+                                        <td className="text-center tabular-nums font-semibold text-emerald-400/90 py-3.5">{player.wins}</td>
+                                        <td className="text-center tabular-nums text-red-400/80 py-3.5">{player.losses}</td>
+                                        <td className="text-center tabular-nums py-3.5">{player.draws}</td>
+                                        <td className="text-center tabular-nums py-3.5">{player.goals_diff}</td>
+                                        <td className="pr-6 text-center tabular-nums text-muted py-3.5">
                                             {player.wins && player.games ? (player.wins / player.games * 100).toFixed(1) + '%' : '—'}
                                         </td>
                                     </tr>

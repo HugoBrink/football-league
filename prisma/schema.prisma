@@ -9,12 +9,13 @@ datasource db {
 }
 
 model leagues {
-  id             Int      @id @default(autoincrement())
-  name           String   // "Liga do Porto", "Liga de Lisboa"
-  slug           String   @unique // "porto", "lisboa"
-  city           String
-  current_season Int      @default(3) @db.SmallInt
-  created_at     DateTime @default(now())
+  id                       Int      @id @default(autoincrement())
+  name                     String   // "Liga do Porto", "Liga de Lisboa"
+  slug                     String   @unique // "porto", "lisboa"
+  city                     String
+  current_season           Int      @default(3) @db.SmallInt
+  default_player_fee_cents Int      @default(590) // valor por jogo (ex. 5,90€)
+  created_at               DateTime @default(now())
 }
 
 model games {
@@ -28,8 +29,9 @@ model games {
   brancos_captain String?
   pretos_captain  String?
   numero          Int      @unique @default(autoincrement()) @db.SmallInt
-  season          Int      @default(1) @db.SmallInt
-  league_id       Int      @default(1) @db.SmallInt
+  season             Int      @default(1) @db.SmallInt
+  league_id          Int      @default(1) @db.SmallInt
+  player_fee_cents   Int?     // null = usa default da liga
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.

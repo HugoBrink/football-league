@@ -14,6 +14,7 @@ import { advanceWinnerAfterMatch, revertCupDecisionsFromGame, updateMatchFromGam
 import { canManagePlayerProfile, requireAdmin, resolveSessionVoterForGame } from "./authz";
 import { normalizeEmail } from "./playerAuth";
 import { fetchGamePlayerNames } from "./data";
+import { parseFeeEurosInput } from "./playerFee";
 
 const allowedTeamSizes = new Set<number>(TEAM_SIZES);
 
@@ -57,7 +58,7 @@ const CreateGame = gameSchemaObject.omit({ numero: true }).superRefine(refineTea
 const gameSchema = gameSchemaObject.superRefine(refineTeamSizes);
 
 /** Fields validated in the form but not stored on `games`. */
-function toGameDbData(data: z.infer<typeof gameSchemaObject>) {
+function toGameDbData(data: z.infer<typeof gameSchemaObject>, playerFeeCents?: number | null) {
     const {
         date,
         brancos_score,
@@ -77,7 +78,14 @@ function toGameDbData(data: z.infer<typeof gameSchemaObject>) {
         brancos_players,
         pretos_captain,
         pretos_players,
+        ...(playerFeeCents !== undefined ? { player_fee_cents: playerFeeCents } : {}),
     };
+}
+
+function parseOptionalPlayerFeeFromForm(formData: FormData): number | null {
+    const raw = formData.get('player-fee-euros');
+    if (raw == null || String(raw).trim() === '') return null;
+    return parseFeeEurosInput(String(raw));
 }
 
 async function batchUpdatePlayers(
@@ -245,6 +253,49 @@ export async function updatePlayerEmail(leagueId: number, playerName: string, ra
     revalidatePath(`/players/${encodeURIComponent(playerName)}`);
 }
 
+export async function updateGamePlayerFee(
+    gameId: number,
+    leagueSlug: string,
+    feeEurosInput: string,
+): Promise<{ success: boolean; error?: string }> {
+    const authSession = await auth();
+    requireAdmin(authSession);
+
+    try {
+        const cents = parseFeeEurosInput(feeEurosInput);
+        const game = await prisma.games.update({
+            where: { id: gameId },
+            data: { player_fee_cents: cents },
+            select: { numero: true },
+        });
+        revalidatePath(`/dashboard/${leagueSlug}/games/${gameId}`);
+        revalidatePath(`/vote/${game.numero}`);
+        return { success: true };
+    } catch (e) {
+        return { success: false, error: e instanceof Error ? e.message : 'Erro ao guardar valor' };
+    }
+}
+
+export async function updateLeagueDefaultPlayerFee(
+    leagueSlug: string,
+    feeEurosInput: string,
+): Promise<{ success: boolean; error?: string }> {
+    const authSession = await auth();
+    requireAdmin(authSession);
+
+    try {
+        const cents = parseFeeEurosInput(feeEurosInput);
+        await prisma.leagues.update({
+            where: { slug: leagueSlug },
+            data: { default_player_fee_cents: cents },
+        });
+        revalidatePath(`/dashboard/${leagueSlug}`);
+        return { success: true };
+    } catch (e) {
+        return { success: false, error: e instanceof Error ? e.message : 'Erro ao guardar valor' };
+    }
+}
+
 export async function adminMarkPaid(gameId: number, playerName: string) {
     const authSession = await auth();
     requireAdmin(authSession);
@@ -324,8 +375,20 @@ export async function createGame(leagueSlug: string, formData: FormData): Promis
         }
     }
 
+    let playerFeeCents: number | null;
+    try {
+        playerFeeCents = parseOptionalPlayerFeeFromForm(formData) ?? league.default_player_fee_cents;
+    } catch (e) {
+        console.error(e);
+        return;
+    }
+
     const game = await prisma.games.create({
-        data: { ...toGameDbData(parsedFormData.data), season: league.current_season, league_id: league.id },
+        data: {
+            ...toGameDbData(parsedFormData.data, playerFeeCents),
+            season: league.current_season,
+            league_id: league.id,
+        },
     });
 
     const isDraw =
@@ -457,9 +520,18 @@ export async function updateGame(leagueSlug: string, game: Game, formData: FormD
 
     await revertCupDecisionsFromGame(game.id, league.id);
 
+    let playerFeeCents: number | null | undefined = undefined;
+    try {
+        const parsedFee = parseOptionalPlayerFeeFromForm(formData);
+        if (parsedFee !== null) playerFeeCents = parsedFee;
+    } catch (e) {
+        console.error(e);
+        return;
+    }
+
     const updatedGame = await prisma.games.update({
         where: { id: game.id },
-        data: toGameDbData(parsedFormData.data),
+        data: toGameDbData(parsedFormData.data, playerFeeCents),
     });
 
     const isDrawNew =

@@ -10,6 +10,7 @@ import {
     getAllLeagues,
 } from "@/app/lib/data";
 import { resolveSessionVoterForGame } from "@/app/lib/authz";
+import { formatFeeEuros, resolvePlayerFeeCents } from "@/app/lib/playerFee";
 import { auth } from "@/auth";
 import { notFound, redirect } from "next/navigation";
 import VoteForm from "./VoteForm";
@@ -40,7 +41,10 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
     ]);
 
     const league = leagues.find(l => l.id === game.league_id);
-    const gameDetailUrl = league ? `/dashboard/${league.slug}/games/${gameId}` : null;
+    if (!league) notFound();
+    const gameDetailUrl = `/dashboard/${league.slug}/games/${gameId}`;
+    const playerFeeCents = resolvePlayerFeeCents(game, league);
+    const feeLabel = formatFeeEuros(playerFeeCents);
 
     const isOpen = votingSession?.is_open ?? false;
     const hasResult = game.brancos_score != null && game.pretos_score != null;
@@ -150,6 +154,7 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
                             playerNames={playerNames}
                             gameDetailUrl={gameDetailUrl}
                             initialHasPaid={existingVote?.has_paid ?? false}
+                            feeLabel={feeLabel}
                         />
                     )
                 ) : results ? (

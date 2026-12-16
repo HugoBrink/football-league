@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import PasteTeams from './PasteTeams';
 import { TEAM_SIZES, type TeamSize } from '@/app/lib/definitions';
+import { centsToEurosInputValue } from '@/app/lib/playerFee';
 
 type SimplePlayer = { id: string; name: string };
 
@@ -35,7 +36,9 @@ type Props = {
         tournamentMatchId?: number;
         numero?: number;
         noResult?: boolean;
+        playerFeeCents?: number;
     };
+    defaultPlayerFeeCents?: number;
 };
 
 type TeamSide = 'brancos' | 'pretos';
@@ -69,6 +72,7 @@ export default function GameForm({
     leagueId,
     playerElos,
     initialData,
+    defaultPlayerFeeCents = 590,
 }: Readonly<Props>) {
     const isEdit = !!initialData;
 
@@ -96,6 +100,10 @@ export default function GameForm({
 
     const [date, setDate] = useState(
         initialData?.date ?? new Date().toISOString().split('T')[0]
+    );
+
+    const [playerFeeEuros, setPlayerFeeEuros] = useState(() =>
+        centsToEurosInputValue(initialData?.playerFeeCents ?? defaultPlayerFeeCents),
     );
 
     const [tournamentMatchId, setTournamentMatchId] = useState<string>(
@@ -259,6 +267,7 @@ export default function GameForm({
         }
 
         fd.set('league_id', String(leagueId ?? 1));
+        fd.set('player-fee-euros', playerFeeEuros);
 
         startTransition(() => {
             formAction(fd);
@@ -278,6 +287,24 @@ export default function GameForm({
                     <ArrowLeft className="w-4 h-4" />
                 </Link>
                 <h1>{isEdit ? `Editar jogo número: ${initialData.numero}` : 'Novo jogo'}</h1>
+            </div>
+
+            <div className="w-full card p-4 space-y-2">
+                <label className="block text-sm font-medium" htmlFor="player-fee-euros">
+                    Valor por jogador (€)
+                </label>
+                <input
+                    id="player-fee-euros"
+                    type="text"
+                    inputMode="decimal"
+                    className="input-field max-w-[8rem]"
+                    value={playerFeeEuros}
+                    onChange={e => setPlayerFeeEuros(e.target.value)}
+                    placeholder="5,90"
+                />
+                <p className="text-xs text-muted">
+                    Aparece na votação «Já paguei». Predefinição da liga: {centsToEurosInputValue(defaultPlayerFeeCents)}€
+                </p>
             </div>
 
             {/* Tournament match selector */}
