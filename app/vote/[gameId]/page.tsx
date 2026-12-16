@@ -11,7 +11,7 @@ import {
 } from "@/app/lib/data";
 import { resolveSessionVoterForGame } from "@/app/lib/authz";
 import { auth } from "@/auth";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import VoteForm from "./VoteForm";
 
 export const dynamic = 'force-dynamic';
@@ -21,18 +21,22 @@ export default async function VotePage({ params }: { params: Promise<{ gameId: s
     const numero = Number(gameIdStr);
     if (isNaN(numero)) notFound();
 
+    const authSession = await auth();
+    if (!authSession?.user?.email) {
+        redirect(`/login?callbackUrl=${encodeURIComponent(`/vote/${gameIdStr}`)}`);
+    }
+
     const game = await fetchGameByNumero(numero);
     if (!game) notFound();
 
     const gameId = game.id as number;
 
-    const [votingSession, playerNames, teamsWithElo, voters, leagues, authSession] = await Promise.all([
+    const [votingSession, playerNames, teamsWithElo, voters, leagues] = await Promise.all([
         fetchVotingSession(gameId),
         fetchGamePlayerNames(gameId),
         fetchGameTeamsWithElo(gameId),
         fetchVoterNames(gameId),
         getAllLeagues(),
-        auth(),
     ]);
 
     const league = leagues.find(l => l.id === game.league_id);

@@ -41,7 +41,10 @@ export function resolveSessionVoterForGame(
         return { ok: false, error: 'Tens de iniciar sessão para votar.' }
     }
     if (isAdmin(session)) {
-        return { ok: false, error: 'A votação é só para jogadores com conta Google ligada ao perfil.' }
+        return {
+            ok: false,
+            error: 'O login admin não serve para votar. Sai da conta e entra com Google usando o Gmail associado ao teu perfil de jogador.',
+        }
     }
     if (!isPlayer(session)) {
         return { ok: false, error: 'Conta não autorizada a votar.' }

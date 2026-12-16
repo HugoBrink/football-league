@@ -17,6 +17,10 @@ export const authConfig: NextAuthConfig = {
       const token = await getToken({
         req: request,
         secret: process.env.AUTH_SECRET,
+        secureCookie: request.nextUrl.protocol === 'https:',
+        cookieName: request.nextUrl.protocol === 'https:'
+          ? '__Secure-authjs.session-token'
+          : 'authjs.session-token',
       });
       const isLoggedIn = !!token;
       const isAdmin = token?.role === 'admin';
@@ -31,9 +35,7 @@ export const authConfig: NextAuthConfig = {
         }
         return true;
       }
-      if (nextUrl.pathname.startsWith('/vote/')) {
-        return isLoggedIn;
-      }
+      // /vote — auth na própria página (auth() no servidor); getToken no Edge falha em alguns browsers
       return true;
     },
   },
